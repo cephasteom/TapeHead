@@ -1,0 +1,82 @@
+import type { Crank } from './crank.ts'
+import { smoothingFactor } from './smoothing.ts'
+
+// Revolutions per second at speed 1.
+export const BASE_REVOLUTIONS_PER_SECOND = 0.5
+// Temporarily bypasses flutter so the motor runs at a perfectly steady speed.
+const WOBBLE_ENABLED = true
+// Largest fraction of the current speed that flutter can add or remove (at flutter 1).
+const MAX_WOBBLE = 0.4
+// How fast the wobble evolves, as a multiple of real time, at flutter 0 and 1.
+const MIN_WOBBLE_RATE = 0
+const MAX_WOBBLE_RATE = 1
+
+// Smooth pseudo-random value in [-1, 1] built from incommensurate sine waves.
+function wobble(phase: number): number {
+  return (
+    Math.sin(phase * 1.7) * 0.5 +
+    Math.sin(phase * 3.1 + 1.3) * 0.3 +
+    Math.sin(phase * 5.9 + 2.9) * 0.2
+  )
+}
+
+export interface Motor {
+  setPlaying(playing: boolean): void
+  setSpeed(speed: number): void
+  setFlutter(flutter: number): void
+  setSmoothing(smoothing: number): void
+}
+
+export function setupMotor(crank: Crank): Motor {
+  let playing = false
+  // Current speed: eases up from 0 on play and back down to 0 on stop.
+  let speed = 0
+  let flutter = 0
+  let smoothing = 0
+  // What the sliders ask for; speed and flutter ease toward these.
+  let targetSpeed = 1
+  let targetFlutter = 0
+  let last = 0
+  // The frame loop outlives `playing` while the motor winds down.
+  let running = false
+  // Accumulated wobble time, so changing the rate never makes the wobble jump.
+  let wobblePhase = 0
+
+  const frame = (now: number) => {
+    const dt = (now - last) / 1000
+    last = now
+    const factor = smoothingFactor(smoothing, dt)
+    speed += ((playing ? targetSpeed : 0) - speed) * factor
+    flutter += (targetFlutter - flutter) * factor
+    if (!playing && Math.abs(speed) < 0.001) {
+      speed = 0
+      running = false
+      return
+    }
+    const rate = MIN_WOBBLE_RATE + (MAX_WOBBLE_RATE - MIN_WOBBLE_RATE) * flutter
+    wobblePhase += dt * rate
+    if (!crank.isDragging()) {
+      const wobbleFactor = WOBBLE_ENABLED ? 1 + flutter * MAX_WOBBLE * wobble(wobblePhase) : 1
+      const radiansPerSecond = BASE_REVOLUTIONS_PER_SECOND * 2 * Math.PI * speed * wobbleFactor
+      crank.setAngle(crank.getAngle() + radiansPerSecond * dt, now)
+    }
+    requestAnimationFrame(frame)
+  }
+
+  return {
+    setPlaying(value) {
+      if (value === playing) return
+      playing = value
+      // A quick Stop then Play while winding down just resumes the loop that's still running.
+      if (playing && !running) {
+        running = true
+        flutter = targetFlutter
+        last = performance.now()
+        requestAnimationFrame(frame)
+      }
+    },
+    setSpeed: (value) => (targetSpeed = value),
+    setFlutter: (value) => (targetFlutter = value),
+    setSmoothing: (value) => (smoothing = value),
+  }
+}
