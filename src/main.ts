@@ -1,9 +1,9 @@
 import './style.css'
-import { setupAudio, type AudioPlayer } from './audio.ts'
+import { setupAudio } from './audio.ts'
 import { setupAudioOutput } from './audio-output.ts'
 import { setupCrank } from './crank.ts'
 import { makeValueEditable } from './editable-value.ts'
-import { setupMidi,type MidiPlayer } from './midi.ts'
+import { setupMidi } from './midi.ts'
 import { setupMidiOutput } from './midi-output.ts'
 import { setupMotor } from './motor.ts'
 import { deleteFile, loadFiles, saveFile, type Slot, type StoredFile } from './storage.ts'
@@ -17,6 +17,7 @@ const EXTENSIONS: Record<string, Slot> = {
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 <section id="left" class="panel">
+  <small class="byline">// Cephas Teom</small>
   <h1>Organ Grinder</h1>
   <p>Play MIDI or audio files like a barrel organ; grind by hand or use the motor.</p>
   <label id="upload">
@@ -85,12 +86,10 @@ function volumeControl(slot: Slot, fileName: string) {
   }
   const label = document.createElement('label')
   label.className = 'control'
-  label.innerHTML = '<span>Volume <output>1.00</output></span><input type="range" min="0" max="1.25" step="0.01" value="1" />'
+  label.innerHTML = '<input type="range" min="0" max="1.25" step="0.01" value="1" aria-label="Volume" />'
   const slider = label.querySelector('input')!
-  const output = label.querySelector('output')!
   const update = () => {
     apply(slider.valueAsNumber)
-    output.textContent = slider.valueAsNumber.toFixed(2)
     localStorage.setItem(key, slider.value)
   }
   const saved = localStorage.getItem(key)
@@ -100,7 +99,6 @@ function volumeControl(slot: Slot, fileName: string) {
     slider.value = slider.defaultValue
     update()
   })
-  makeValueEditable(slider, output, update)
   update()
   return label
 }
@@ -110,7 +108,7 @@ async function renderSlot(slot: Slot) {
   const files = await loadFiles(slot)
   el.classList.toggle('empty', files.length === 0)
   el.replaceChildren()
-  const title = document.createElement('strong')
+  const title = document.createElement('h2')
   title.textContent = LABELS[slot]
   el.append(title)
   if (files.length === 0) {

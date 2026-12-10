@@ -4,12 +4,10 @@ import type { AudioPlayer } from './audio.ts'
 export function setupAudioOutput(container: HTMLElement, audio: AudioPlayer) {
   container.innerHTML = `
     <label class="control">
-      <span>Device</span>
-      <select class="audio-device"><option value="">Default</option></select>
+      <select class="audio-device" aria-label="Device"><option value="">Default</option></select>
     </label>
     <label class="control">
-      <span>Channel</span>
-      <select class="audio-channel"><option value="">Stereo</option></select>
+      <select class="audio-channel" aria-label="Channel"><option value="">Stereo</option></select>
     </label>
   `
   const deviceSelect = container.querySelector<HTMLSelectElement>('.audio-device')!

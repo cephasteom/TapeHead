@@ -12,12 +12,10 @@ export interface MidiOutput {
 export function setupMidiOutput(container: HTMLElement): MidiOutput {
   container.innerHTML = `
     <label class="control">
-      <span>Device</span>
-      <select class="midi-device" disabled><option>No MIDI access</option></select>
+      <select class="midi-device" aria-label="Device" disabled><option>No MIDI access</option></select>
     </label>
     <label class="control">
-      <span>Channel</span>
-      <select class="midi-channel">
+      <select class="midi-channel" aria-label="Channel">
         ${Array.from({ length: 16 }, (_, i) => `<option value="${i}">${i + 1}</option>`).join('')}
       </select>
     </label>
