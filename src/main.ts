@@ -2,7 +2,8 @@ import './style.css'
 import { setupAudio, type AudioPlayer } from './audio.ts'
 import { setupAudioOutput } from './audio-output.ts'
 import { setupCrank } from './crank.ts'
-import { setupMidi, type MidiPlayer } from './midi.ts'
+import { makeValueEditable } from './editable-value.ts'
+import { setupMidi,type MidiPlayer } from './midi.ts'
 import { setupMidiOutput } from './midi-output.ts'
 import { setupMotor } from './motor.ts'
 import { deleteFile, loadFiles, saveFile, type Slot, type StoredFile } from './storage.ts'
@@ -99,6 +100,7 @@ function volumeControl(slot: Slot, fileName: string) {
     slider.value = slider.defaultValue
     update()
   })
+  makeValueEditable(slider, output, update)
   update()
   return label
 }
@@ -212,6 +214,7 @@ function bindSlider(id: string, apply: (value: number) => void) {
     slider.value = slider.defaultValue
     update()
   })
+  makeValueEditable(slider, output, update)
   update()
 }
 

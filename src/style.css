@@ -41,8 +41,19 @@ body {
   border-color: #222;
 }
 
+#upload {
+  position: relative;
+}
+
 #upload input {
-  display: none;
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+#upload:has(input:focus-visible) {
+  outline: 2px solid #000;
+  outline-offset: 2px;
 }
 
 #left {
@@ -174,7 +185,7 @@ body {
 }
 
 #transport button {
-  min-width: 6rem;
+  min-width: 8rem;
   padding: 0.5rem 1.5rem;
   border: 3px solid #ccc;
   border-radius: 999px;
@@ -184,9 +195,13 @@ body {
   cursor: pointer;
 }
 
-#transport button:hover,
-#transport button:focus-visible {
+#transport button:hover {
   border-color: #222;
+}
+
+:focus-visible {
+  outline: 2px solid #000;
+  outline-offset: 2px;
 }
 
 .control {
@@ -234,6 +249,20 @@ input[type='range']::-moz-range-thumb {
   background: #222;
 }
 
+input[type='range']:focus-visible {
+  outline: none;
+}
+
+input[type='range']:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid #000;
+  outline-offset: 2px;
+}
+
+input[type='range']:focus-visible::-moz-range-thumb {
+  outline: 2px solid #000;
+  outline-offset: 2px;
+}
+
 input[type='range']:active {
   cursor: grabbing;
 }
@@ -246,7 +275,7 @@ input[type='range']:active {
 
 select {
   width: 100%;
-  padding: 0.5rem 2.25rem 0.5rem 1.5rem;
+  padding: 0.5rem 2rem 0.5rem 1rem;
   border: 3px solid #ccc;
   border-radius: 999px;
   background: no-repeat right 1rem center / 0.75rem
@@ -257,10 +286,8 @@ select {
   cursor: pointer;
 }
 
-select:hover,
-select:focus-visible {
+select:hover {
   border-color: #222;
-  outline: none;
 }
 
 select:disabled {
