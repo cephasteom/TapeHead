@@ -254,11 +254,11 @@ h1 {
 #transport {
   display: flex;
   gap: 0.5rem;
-  align-self: flex-start;
+  margin-bottom: 0.5rem;
 }
 
 #transport button {
-  min-width: 8rem;
+  flex: 1;
   padding: 0.5rem 1.5rem;
   border: 3px solid var(--color-nickel);
   border-radius: 999px;
