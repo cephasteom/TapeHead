@@ -46,6 +46,7 @@ body {
   color: var(--color-grey);
   color-scheme: dark;
   background: var(--color-primary);
+  line-height: 1.5;
 }
 
 #app {
@@ -85,38 +86,22 @@ h1 {
   letter-spacing: -0.2rem;
   font-weight: 500;
   font-size: 3.5rem;
-  margin: .5rem 0 1rem;
+  margin: .25rem 0 1rem;
 }
 
 .panel {
-  padding: 2rem 1rem;
+  padding: 1rem 1rem;
   background: var(--color-primary);
+
+  &:first-of-type {
+    padding-top: 2rem;
+  }
+
+  p:last-of-type {
+    margin-bottom: 0;
+  }
 }
 
-
-#upload {
-  display: block;
-  padding: 1.5rem 1rem;
-  border: 2px dashed var(--color-nickel);
-  border-radius: 6px;
-  text-align: center;
-  cursor: pointer;
-}
-
-#upload.dragging,
-#upload:has(input:focus-visible) {
-  border-color: var(--color-vite);
-}
-
-#upload {
-  position: relative;
-}
-
-#upload input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
 
 #left {
   grid-area: 1 / 1;
@@ -159,6 +144,15 @@ h1 {
   border: 1px solid var(--color-nickel);
   border-radius: 6px;
   background: var(--color-slate);
+}
+
+.slot:not(.full) {
+  border-style: dashed;
+  cursor: pointer;
+}
+
+.slot.dragging {
+  border-color: var(--color-vite);
 }
 
 .slot h2 {

@@ -19,11 +19,8 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 <section id="left" class="panel">
   <small class="byline">// Cephas Teom</small>
   <h1>Organ Grinder</h1>
-  <p>Play MIDI or audio files like a barrel organ; grind by hand or use the motor.</p>
-  <label id="upload">
-    <input id="file-input" type="file" accept=".mp3,.wav,.mid,.midi" multiple />
-    <span>Choose or drop an MP3, WAV or MIDI file</span>
-  </label>
+  <p>Play MIDI or audio like a barrel organ; grind by hand or by motor. Drag and drop MIDI, WAV and MP3 files into the boxes below.</p>
+  <input id="file-input" type="file" hidden />
 </section>
 <section id="bottom-left" class="panel">
   <div class="slot-col">
@@ -48,11 +45,11 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   </label>
   <label class="control">
     <span>Flutter <output id="flutter-value">0.00</output></span>
-    <input id="flutter" type="range" min="0" max="1" step="0.01" value="0" />
+    <input id="flutter" type="range" min="0" max="1" step="0.01" value="0.2" />
   </label>
   <label class="control">
-    <span>Smoothing <output id="smoothing-value">0.00</output></span>
-    <input id="smoothing" type="range" min="0" max="1" step="0.01" value="0" />
+    <span>Smooth <output id="smoothing-value">0.00</output></span>
+    <input id="smoothing" type="range" min="0" max="1" step="0.01" value="0.2" />
   </label>
 </div>
 </section>
@@ -67,6 +64,13 @@ const midi = setupMidi(crank, midiOutput)
 setupAudioOutput(document.querySelector<HTMLElement>('#audio-output')!, audio)
 
 const LABELS: Record<Slot, string> = { audio: 'Audio', midi: 'MIDI' }
+const LIMITS: Record<Slot, number> = { audio: 4, midi: 1 }
+const ACCEPT: Record<Slot, string> = { audio: '.mp3,.wav', midi: '.mid,.midi' }
+// File names currently stored in each slot, kept in step by renderSlot.
+const stored: Record<Slot, Set<string>> = { audio: new Set(), midi: new Set() }
+
+const slotEl = (slot: Slot) => document.querySelector<HTMLDivElement>(`.slot[data-slot="${slot}"]`)!
+const isFull = (slot: Slot) => stored[slot].size >= LIMITS[slot]
 
 function slotOf(file: File): Slot | undefined {
   return EXTENSIONS[file.name.split('.').pop()?.toLowerCase() ?? '']
@@ -104,9 +108,11 @@ function volumeControl(slot: Slot, fileName: string) {
 }
 
 async function renderSlot(slot: Slot) {
-  const el = document.querySelector<HTMLDivElement>(`.slot[data-slot="${slot}"]`)!
+  const el = slotEl(slot)
   const files = await loadFiles(slot)
+  stored[slot] = new Set(files.map((file) => file.name))
   el.classList.toggle('empty', files.length === 0)
+  el.classList.toggle('full', isFull(slot))
   el.replaceChildren()
   const title = document.createElement('h2')
   title.textContent = LABELS[slot]
@@ -137,14 +143,14 @@ async function renderSlot(slot: Slot) {
   }
 }
 
-async function handleFiles(files: Iterable<File>) {
+// Adds files of this slot's type until the slot is full; a file with a name already stored replaces it.
+async function handleFiles(slot: Slot, files: Iterable<File>) {
   for (const file of files) {
-    const slot = slotOf(file)
-    if (slot) {
-      await saveFile(slot, file)
-      addToPlayer(slot, { name: file.name, blob: file })
-      await renderSlot(slot)
-    }
+    if (slotOf(file) !== slot) continue
+    if (isFull(slot) && !stored[slot].has(file.name)) break
+    await saveFile(slot, file)
+    addToPlayer(slot, { name: file.name, blob: file })
+    await renderSlot(slot)
   }
 }
 
@@ -154,22 +160,41 @@ async function restore(slot: Slot) {
 }
 
 const input = document.querySelector<HTMLInputElement>('#file-input')!
+let pickerSlot: Slot = 'audio'
 input.addEventListener('change', async () => {
-  await handleFiles(Array.from(input.files ?? []))
+  await handleFiles(pickerSlot, Array.from(input.files ?? []))
   input.value = ''
 })
 
-const upload = document.querySelector<HTMLLabelElement>('#upload')!
-upload.addEventListener('dragover', (e) => {
-  e.preventDefault()
-  upload.classList.add('dragging')
-})
-upload.addEventListener('dragleave', () => upload.classList.remove('dragging'))
-upload.addEventListener('drop', (e) => {
-  e.preventDefault()
-  upload.classList.remove('dragging')
-  void handleFiles(Array.from(e.dataTransfer?.files ?? []))
-})
+// Dropping a file outside a slot would otherwise make the browser navigate to it.
+document.addEventListener('dragover', (e) => e.preventDefault())
+document.addEventListener('drop', (e) => e.preventDefault())
+
+for (const slot of ['audio', 'midi'] as const) {
+  const el = slotEl(slot)
+  el.addEventListener('dragover', (e) => {
+    if (isFull(slot)) {
+      e.dataTransfer!.dropEffect = 'none'
+      return
+    }
+    el.classList.add('dragging')
+  })
+  el.addEventListener('dragleave', (e) => {
+    if (!el.contains(e.relatedTarget as Node | null)) el.classList.remove('dragging')
+  })
+  el.addEventListener('drop', (e) => {
+    el.classList.remove('dragging')
+    if (!isFull(slot)) void handleFiles(slot, Array.from(e.dataTransfer?.files ?? []))
+  })
+  // Clicking an open slot (away from its controls) browses for files of its type.
+  el.addEventListener('click', (e) => {
+    if (isFull(slot) || (e.target as Element).closest('button, input, label')) return
+    pickerSlot = slot
+    input.accept = ACCEPT[slot]
+    input.multiple = LIMITS[slot] > 1
+    input.click()
+  })
+}
 
 void restore('audio')
 void restore('midi')
