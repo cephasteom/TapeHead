@@ -3,6 +3,8 @@ export type Slot = 'audio' | 'midi'
 export interface StoredFile {
   name: string
   blob: Blob
+  // When the file was uploaded (ms since epoch); missing on files stored before this was recorded.
+  added?: number
 }
 
 const DB_NAME = 'musicbox'
@@ -41,13 +43,15 @@ export async function loadFiles(slot: Slot): Promise<StoredFile[]> {
     const stored = await run<StoredFile | undefined>('readonly', (store) => store.get('midi'))
     return stored ? [stored] : []
   }
-  return run<StoredFile[]>('readonly', (store) =>
+  const files = await run<StoredFile[]>('readonly', (store) =>
     store.getAll(IDBKeyRange.bound('audio:', 'audio:\uffff')),
   )
+  // Keys sort by name, so reorder by upload time; the sort is stable, so older untimed files stay alphabetical.
+  return files.sort((a, b) => (a.added ?? 0) - (b.added ?? 0))
 }
 
 export async function saveFile(slot: Slot, file: File): Promise<void> {
-  await run('readwrite', (store) => store.put({ name: file.name, blob: file }, keyOf(slot, file.name)))
+  await run('readwrite', (store) => store.put({ name: file.name, blob: file, added: Date.now() }, keyOf(slot, file.name)))
 }
 
 export async function deleteFile(slot: Slot, name: string): Promise<void> {

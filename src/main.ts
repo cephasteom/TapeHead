@@ -196,7 +196,27 @@ for (const slot of ['audio', 'midi'] as const) {
   })
 }
 
-void restore('audio')
+// No '#' in the name: Vite's dev server fails to match it and falls back to index.html.
+const DEFAULT_AUDIO = 'piano-f-sharp-minor.wav'
+const SEEDED_KEY = 'seeded:default-audio:v2'
+
+// On the very first visit, store the bundled sample as an audio file. The flag is set once it is saved,
+// so a user who clears it never gets it back.
+async function seedDefaultAudio() {
+  if (localStorage.getItem(SEEDED_KEY) !== null) return
+  try {
+    const response = await fetch(`${import.meta.env.BASE_URL}audio/${encodeURIComponent(DEFAULT_AUDIO)}`)
+    // A missing file can come back as the HTML fallback page with a 200, so check it really is audio.
+    if (!response.ok || !response.headers.get('content-type')?.startsWith('audio/')) return
+    const blob = await response.blob()
+    await saveFile('audio', new File([blob], DEFAULT_AUDIO, { type: blob.type }))
+    localStorage.setItem(SEEDED_KEY, '1')
+  } catch {
+    // Leave the flag unset so the next load tries again.
+  }
+}
+
+void seedDefaultAudio().then(() => restore('audio'))
 void restore('midi')
 
 const playButton = document.querySelector<HTMLButtonElement>('#play')!
