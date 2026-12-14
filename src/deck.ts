@@ -50,10 +50,18 @@ export interface Deck {
   setPlaying(playing: boolean): void
   // Fast forward (1, 2 for double speed), rewind (-1, -2) or neither (0).
   getWind(): Wind
-  // Fast forwards or rewinds; back to 0, the deck plays or stays paused as it was before.
+  // Fast forwards or rewinds, holding to any loop; back to 0, the deck plays or stays paused as it was before.
   setWind(wind: Wind): void
-  // Sends the spool and every file back to the start.
+  // Sends the spool and every file back to the start, dropping any loop.
   reset(): void
+  // Whether a loop's start is marked and its end not yet; whether a loop is set.
+  isMarkingLoop(): boolean
+  hasLoop(): boolean
+  // Drops any loop (or one being marked) and marks a new loop's start here.
+  markLoopStart(): void
+  // Marks the end of the loop being marked, if any, and starts looping.
+  markLoopEnd(): void
+  clearLoop(): void
   setBend(bend: number): void
   // Moves a Controls fader to a MIDI controller value, 0-127 spread across its range.
   setFader(fader: Fader, value: number): void
@@ -68,7 +76,7 @@ export interface Deck {
 // One spool with its own motor, files, controls and routing, rendered into `container`.
 // `index` (0-based) keeps its elements, saved settings and stored files apart from the other decks';
 // the first deck uses the keys there were before there were several, so nothing saved is lost.
-// `onTransportChange` is called whenever the deck starts or stops playing or winding.
+// `onTransportChange` is called whenever the deck starts or stops playing or winding, or its loop changes.
 export function setupDeck(container: HTMLElement, index: number, onTransportChange: () => void = () => {}): Deck {
   const id = `deck${index + 1}`
   const suffix = index === 0 ? '' : `:${index + 1}`
@@ -273,7 +281,8 @@ export function setupDeck(container: HTMLElement, index: number, onTransportChan
   })
 
   // Fast forward and rewind override play while on: turning one off goes back to playing or paused as before.
-  // Play while winding stops the winding and plays.
+  // Play while winding stops the winding and plays. Fast forward and rewind keep any loop, winding round it
+  // at their own speed and direction; back to start drops it (or one being marked), so the tape is free to move.
   const playButton = el<HTMLButtonElement>('.play')
   const rewindButton = el<HTMLButtonElement>('.rewind')
   const forwardButton = el<HTMLButtonElement>('.fast-forward')
@@ -301,6 +310,7 @@ export function setupDeck(container: HTMLElement, index: number, onTransportChan
   rewindButton.addEventListener('click', () => setWind(nextWind(wind, -1)))
   forwardButton.addEventListener('click', () => setWind(nextWind(wind, 1)))
   const reset = () => {
+    clearLoop()
     engaged = false
     spool.reset()
     audio.reset()
@@ -324,6 +334,7 @@ export function setupDeck(container: HTMLElement, index: number, onTransportChan
     loopButton.setAttribute('aria-pressed', String(marking))
     loopButton.classList.toggle('set', loop !== undefined)
     clearLoopButton.disabled = !marking && loop === undefined
+    onTransportChange()
   }
   const clearLoop = () => {
     loopStart = undefined
@@ -332,15 +343,15 @@ export function setupDeck(container: HTMLElement, index: number, onTransportChan
     midi.clearLoop()
     showLoop()
   }
-  loopButton.addEventListener('click', () => {
-    if (loopStart === undefined) {
-      loop = undefined
-      loopStart = spool.getTravel()
-      audio.markLoopStart()
-      midi.markLoopStart()
-      showLoop()
-      return
-    }
+  const markLoopStart = () => {
+    clearLoop()
+    loopStart = spool.getTravel()
+    audio.markLoopStart()
+    midi.markLoopStart()
+    showLoop()
+  }
+  const markLoopEnd = () => {
+    if (loopStart === undefined) return
     const end = spool.getTravel()
     if (Math.abs(end - loopStart) < MIN_LOOP_RADIANS) {
       clearLoop()
@@ -352,7 +363,8 @@ export function setupDeck(container: HTMLElement, index: number, onTransportChan
     audio.markLoopEnd()
     midi.markLoopEnd()
     showLoop()
-  })
+  }
+  loopButton.addEventListener('click', () => (loopStart === undefined ? markLoopStart() : markLoopEnd()))
   clearLoopButton.addEventListener('click', clearLoop)
   // The knob can't be jumped while held, so a spool dragged out of the loop wraps back in once let go.
   const holdLoop = () => {
@@ -415,6 +427,11 @@ export function setupDeck(container: HTMLElement, index: number, onTransportChan
     getWind: () => wind,
     setWind,
     reset,
+    isMarkingLoop: () => loopStart !== undefined,
+    hasLoop: () => loop !== undefined,
+    markLoopStart,
+    markLoopEnd,
+    clearLoop,
     setBend: motor.setBend,
     setFader(fader, value) {
       const slider = el<HTMLInputElement>(`.${fader}`)

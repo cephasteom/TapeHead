@@ -16,6 +16,10 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <p>Play MIDI or audio on tape; wind by hand or by motor. Drag and drop MIDI, WAV and MP3 files into the files section below each reel.</p>
 </section>
 <section id="bottom-left" class="panel">
+  <div class="transport loop-controls">
+    <button id="master-loop" class="loop" type="button" aria-pressed="false" title="Loop every reel">Loop</button>
+    <button id="master-clear-loop" type="button" title="Clear every loop" disabled>Clear</button>
+  </div>
   <div class="transport">
     <button id="master-to-start" type="button" aria-label="Back to start" title="Back to start">${icon('to-start')}</button>
     <button id="master-rewind" type="button" aria-label="Rewind" title="Rewind" aria-pressed="false">${icon('rewind')}</button>
@@ -101,6 +105,23 @@ function stepWindingAll(direction: -1 | 1) {
   for (const deck of decks) deck.setWind(next)
 }
 
+// The master Loop marks the same loop on every reel at once: pressing it on drops any loops (or ones
+// being marked) and marks the start on each reel; pressing it off marks the end on each. Each reel marks
+// its own position, as each keeps its own playhead. It reads as on while every reel is marking a loop.
+const masterLoop = el('master-loop')
+const masterClearLoop = el('master-clear-loop') as HTMLButtonElement
+const markingAll = () => decks.every((deck) => deck.isMarkingLoop())
+masterLoop.addEventListener('click', () => {
+  const ending = markingAll()
+  for (const deck of decks) {
+    if (ending) deck.markLoopEnd()
+    else deck.markLoopStart()
+  }
+})
+masterClearLoop.addEventListener('click', () => {
+  for (const deck of decks) deck.clearLoop()
+})
+
 const masterPlay = el('master-play')
 const masterRewind = el('master-rewind')
 const masterForward = el('master-fast-forward')
@@ -110,6 +131,9 @@ function updateMasterTransport() {
   showPlayIcon(masterPlay, decks.some((deck) => deck.isPlaying()))
   showWindButton(masterRewind, -sharedWind())
   showWindButton(masterForward, sharedWind())
+  masterLoop.setAttribute('aria-pressed', String(markingAll()))
+  masterLoop.classList.toggle('set', decks.every((deck) => deck.hasLoop()))
+  masterClearLoop.disabled = !decks.some((deck) => deck.isMarkingLoop() || deck.hasLoop())
 }
 masterPlay.addEventListener('click', togglePlayingAll)
 masterRewind.addEventListener('click', () => stepWindingAll(-1))
