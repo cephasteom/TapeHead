@@ -23,8 +23,12 @@ export interface Spool {
   getUpdatedAt(): number
   // Puts the knob back at the start position. Not a turn, so it doesn't count as speed.
   reset(): void
-  // Changes on every reset, so speed tracking can skip the jump.
+  // Changes on every reset or jump, so speed tracking can skip the move.
   getResets(): number
+  // How far the spool has turned since the last reset, in radians, counting every turn (unlike the angle).
+  getTravel(): number
+  // Moves the spool by `radians` of travel at once, as when a loop wraps. Not a turn, so it doesn't count as speed.
+  jump(radians: number): void
   setSmoothing(smoothing: number): void
   isDragging(): boolean
 }
@@ -45,6 +49,7 @@ export function setupSpool(container: HTMLElement): Spool {
 
   let angle = START_ANGLE
   let resets = 0
+  let travel = 0
   let updatedAt = performance.now()
   let dragging = false
   let smoothing = 0
@@ -75,12 +80,20 @@ export function setupSpool(container: HTMLElement): Spool {
     })
   }
 
-  const setAngle = (radians: number, time = performance.now()) => {
+  // Shows the knob at `radians` without counting the move as travel.
+  const place = (radians: number, time = performance.now()) => {
     angle = radians
     updatedAt = time
     knob.setAttribute('cx', String(CENTER + TRACK_RADIUS * Math.cos(radians)))
     knob.setAttribute('cy', String(CENTER + TRACK_RADIUS * Math.sin(radians)))
     drawTail()
+  }
+
+  const setAngle = (radians: number, time = performance.now()) => {
+    // Dragging wraps the angle at ±π, so take the shortest way round.
+    const delta = radians - angle
+    travel += delta - 2 * Math.PI * Math.round(delta / (2 * Math.PI))
+    place(radians, time)
   }
 
   const moveTo = (event: PointerEvent) => {
@@ -139,7 +152,7 @@ export function setupSpool(container: HTMLElement): Spool {
   knob.addEventListener('pointerup', release)
   knob.addEventListener('pointercancel', release)
 
-  setAngle(angle)
+  place(angle)
 
   return {
     getAngle: () => angle,
@@ -149,9 +162,19 @@ export function setupSpool(container: HTMLElement): Spool {
       resets++
       velocity = 0
       lastFrameAngle = START_ANGLE
-      setAngle(START_ANGLE)
+      travel = 0
+      place(START_ANGLE)
+    },
+    jump(radians) {
+      target = undefined
+      resets++
+      travel += radians
+      // Keep the tail as it was, rather than drawing the jump as a burst of speed.
+      lastFrameAngle += radians
+      place(angle + radians)
     },
     getResets: () => resets,
+    getTravel: () => travel,
     getUpdatedAt: () => updatedAt,
     // Also true while the knob is still catching up to the pointer, so the motor stays out of it.
     isDragging: () => dragging || target !== undefined,

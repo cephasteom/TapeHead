@@ -106,7 +106,7 @@ h1 {
 /* The left sections get exact cells, so the decks (spanning both rows) fill the columns to their right. */
 #left {
   grid-area: 1 / 1;
-  /* The intro gets whatever height the master controls leave, so an open Routing section scrolls. */
+  /* The intro gets whatever height the master controls and Routing leave, so it scrolls when short. */
   overflow: auto;
 }
 
@@ -150,10 +150,6 @@ h1 {
 #audio-device,
 .audio-out-channel {
   grid-column: 1 / -1;
-}
-
-#device-settings {
-  margin-top: 1rem;
 }
 
 .devices {
@@ -312,6 +308,25 @@ h1 {
 .transport button:focus-visible {
   border-color: var(--color-vite);
   outline: none;
+}
+
+/* Loop is lit while marking a loop, and outlined while one is set. */
+.transport .loop.set {
+  border-color: var(--color-electric);
+}
+
+.transport .loop[aria-pressed='true'] {
+  border-color: var(--color-electric);
+  background: var(--color-electric);
+}
+
+.transport button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.transport button:disabled:hover {
+  border-color: var(--color-nickel);
 }
 
 :focus-visible {

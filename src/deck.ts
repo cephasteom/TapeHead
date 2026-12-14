@@ -3,7 +3,7 @@ import { setupSpool } from './spool.ts'
 import { makeValueEditable } from './editable-value.ts'
 import { setupMidi } from './midi.ts'
 import { setupMidiOutput } from './midi-output.ts'
-import { setupMotor } from './motor.ts'
+import { BASE_REVOLUTIONS_PER_SECOND, setupMotor } from './motor.ts'
 import { deleteFile, loadFiles, saveFile, type Slot, type StoredFile } from './storage.ts'
 
 const EXTENSIONS: Record<string, Slot> = {
@@ -25,6 +25,10 @@ export type Fader = (typeof FADERS)[number]
 const SPEED_SNAP_STEP = 1 / 8
 // How close (in speed units) a fader value must be to snap; about one and a quarter MIDI steps.
 const SPEED_SNAP_DISTANCE = 0.04
+
+// A loop shorter than this (seconds of tape at speed 1) is taken as a slip and cleared instead.
+const MIN_LOOP_SECONDS = 0.05
+const MIN_LOOP_RADIANS = MIN_LOOP_SECONDS * BASE_REVOLUTIONS_PER_SECOND * 2 * Math.PI
 
 function snapSpeed(speed: number) {
   const nearest = Math.round(speed / SPEED_SNAP_STEP) * SPEED_SNAP_STEP
@@ -66,6 +70,10 @@ export function setupDeck(container: HTMLElement, index: number, onPlayingChange
   container.innerHTML = `
 <div class="spool-area"></div>
 <div class="deck-controls">
+  <div class="transport loop-controls">
+    <button class="loop" type="button" aria-pressed="false">Loop</button>
+    <button class="clear-loop" type="button" disabled>Clear</button>
+  </div>
   <div class="transport">
     <button class="play" type="button">Play</button>
     <button class="reset" type="button">Reset</button>
@@ -265,11 +273,74 @@ export function setupDeck(container: HTMLElement, index: number, onPlayingChange
   }
   playButton.addEventListener('click', () => setPlaying(!playing))
   const reset = () => {
+    engaged = false
     spool.reset()
     audio.reset()
     midi.reset()
   }
   el('.reset').addEventListener('click', reset)
+
+  // Loop: pressing it on marks where the loop starts and pressing it off marks where it ends. From then
+  // on the spool, audio and MIDI each hold to the stretch between the marks once inside it, wrapping
+  // round in either direction. Each marks its own position, as each keeps its own playhead.
+  // Clear drops the loop, and the tape plays on from wherever it is.
+  const loopButton = el<HTMLButtonElement>('.loop')
+  const clearLoopButton = el<HTMLButtonElement>('.clear-loop')
+  // Spool travel at the loop's marks, while marking and once set.
+  let loopStart: number | undefined
+  let loop: { start: number; end: number } | undefined
+  // Whether the spool has been inside the loop since the last reset; only then does it hold it.
+  let engaged = false
+  const showLoop = () => {
+    const marking = loopStart !== undefined
+    loopButton.setAttribute('aria-pressed', String(marking))
+    loopButton.classList.toggle('set', loop !== undefined)
+    clearLoopButton.disabled = !marking && loop === undefined
+  }
+  const clearLoop = () => {
+    loopStart = undefined
+    loop = undefined
+    audio.clearLoop()
+    midi.clearLoop()
+    showLoop()
+  }
+  loopButton.addEventListener('click', () => {
+    if (loopStart === undefined) {
+      loop = undefined
+      loopStart = spool.getTravel()
+      audio.markLoopStart()
+      midi.markLoopStart()
+      showLoop()
+      return
+    }
+    const end = spool.getTravel()
+    if (Math.abs(end - loopStart) < MIN_LOOP_RADIANS) {
+      clearLoop()
+      return
+    }
+    loop = { start: Math.min(loopStart, end), end: Math.max(loopStart, end) }
+    loopStart = undefined
+    engaged = true
+    audio.markLoopEnd()
+    midi.markLoopEnd()
+    showLoop()
+  })
+  clearLoopButton.addEventListener('click', clearLoop)
+  // The knob can't be jumped while held, so a spool dragged out of the loop wraps back in once let go.
+  const holdLoop = () => {
+    if (loop && !spool.isDragging()) {
+      const travel = spool.getTravel()
+      const inside = travel >= loop.start && travel < loop.end
+      if (engaged && !inside) {
+        const span = loop.end - loop.start
+        spool.jump(loop.start + ((((travel - loop.start) % span) + span) % span) - travel)
+      } else if (inside) {
+        engaged = true
+      }
+    }
+    requestAnimationFrame(holdLoop)
+  }
+  requestAnimationFrame(holdLoop)
 
   const bindSlider = (name: Fader, apply: (value: number) => void) => {
     const slider = el<HTMLInputElement>(`.${name}`)

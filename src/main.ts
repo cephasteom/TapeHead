@@ -12,14 +12,6 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <small class="byline">// Cephas Teom</small>
   <h1>TapeWinder</h1>
   <p>Play MIDI or audio on tape; wind by hand or by motor. Drag and drop MIDI, WAV and MP3 files into the files section below each reel.</p>
-  <details class="settings" id="device-settings">
-  <summary>Routing</summary>
-  <div class="devices">
-    <div id="audio-device"></div>
-    <div id="midi-in-device"></div>
-    <div id="midi-in-channel"></div>
-  </div>
-  </details>
 </section>
 <section id="bottom-left" class="panel">
   <div class="transport">
@@ -30,6 +22,14 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
     <span>Crossfade <output id="crossfade-value">0.00</output></span>
     <input id="crossfade" type="range" min="-1" max="1" step="0.01" value="0" />
   </label>
+  <details class="settings" id="device-settings">
+  <summary>Routing</summary>
+  <div class="devices">
+    <div id="audio-device"></div>
+    <div id="midi-in-device"></div>
+    <div id="midi-in-channel"></div>
+  </div>
+  </details>
 </section>
 ${Array.from({ length: DECK_COUNT }, () => '<section class="panel deck"></section>').join('')}
 `

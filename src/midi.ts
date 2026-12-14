@@ -11,6 +11,11 @@ export interface MidiPlayer {
   load(blob: Blob | undefined): Promise<void>
   // Moves back to the start of the file.
   reset(): void
+  // Marks where a loop starts, at the playhead now; any loop already set is dropped.
+  markLoopStart(): void
+  // Marks where the loop ends, at the playhead now, and starts looping between the two marks.
+  markLoopEnd(): void
+  clearLoop(): void
 }
 
 interface Voice {
@@ -29,6 +34,10 @@ export function setupMidi(spool: Spool, output: MidiOutput): MidiPlayer {
   let position = 0
   let speed = 0
   let voices: Voice[] = []
+  let loop: { start: number; end: number } | undefined
+  let loopStart: number | undefined
+  // Whether the playhead has been inside the loop since the last reset; only then does it hold it.
+  let engaged = false
 
   const release = (voice: Voice) => voice.end()
 
@@ -94,8 +103,23 @@ export function setupMidi(spool: Spool, output: MidiOutput): MidiPlayer {
       const { duration } = song
       const delta = speed * dt
       const next = position + delta
+      const inside = loop !== undefined && next >= loop.start && next < loop.end
+      if (inside) engaged = true
+      const wraps = loop !== undefined && engaged && !inside
       // Each range is a stretch of the file the playhead just covered; looping can split it in two.
-      if (next >= duration) {
+      if (loop && wraps) {
+        const { start, end } = loop
+        const span = end - start
+        if (next >= end) {
+          strikeBetween(position, end)
+          position = start + ((next - end) % span)
+          strikeBetween(start, position)
+        } else {
+          strikeBetween(start, position)
+          position = end - ((start - next) % span)
+          strikeBetween(position, end)
+        }
+      } else if (next >= duration) {
         strikeBetween(position, duration)
         strikeBetween(0, next % duration)
       } else if (next < 0) {
@@ -104,7 +128,7 @@ export function setupMidi(spool: Spool, output: MidiOutput): MidiPlayer {
       } else {
         strikeBetween(Math.min(position, next), Math.max(position, next))
       }
-      position = ((next % duration) + duration) % duration
+      if (!wraps) position = ((next % duration) + duration) % duration
       voices = voices.filter((voice) => {
         voice.remaining -= Math.abs(delta)
         if (voice.remaining > 0) return true
@@ -121,7 +145,26 @@ export function setupMidi(spool: Spool, output: MidiOutput): MidiPlayer {
     reset() {
       releaseAll()
       position = 0
+      engaged = false
       if (song) sendControllers()
+    },
+    markLoopStart() {
+      loop = undefined
+      loopStart = position
+    },
+    markLoopEnd() {
+      if (loopStart === undefined) return
+      const start = Math.min(loopStart, position)
+      const end = Math.max(loopStart, position)
+      loopStart = undefined
+      if (end > start) {
+        loop = { start, end }
+        engaged = true
+      }
+    },
+    clearLoop() {
+      loop = undefined
+      loopStart = undefined
     },
     async load(blob) {
       const token = ++loadToken
