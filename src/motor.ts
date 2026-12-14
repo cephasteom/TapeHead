@@ -12,6 +12,9 @@ const MIN_WOBBLE_RATE = 0
 const MAX_WOBBLE_RATE = 1
 // Fraction of extra speed a full upward bend adds.
 const MAX_BEND_BOOST = 0.25
+// Speed of fast forward and rewind at each press, whatever the Speed fader says: one press winds at
+// WIND_SPEED, a second at twice that.
+export const WIND_SPEED = 2
 
 // Smooth pseudo-random value in [-1, 1] built from incommensurate sine waves.
 function wobble(phase: number): number {
@@ -22,8 +25,21 @@ function wobble(phase: number): number {
   )
 }
 
+// Fast forward (1, or 2 for double speed), rewind (-1, or -2 for double speed) or neither (0).
+export type Wind = -2 | -1 | 0 | 1 | 2
+
+// The wind after pressing fast forward (direction 1) or rewind (-1): a first press winds that way, a second
+// doubles the speed and a third stops winding. Pressing the other way starts over at single speed.
+export function nextWind(current: Wind, direction: -1 | 1): Wind {
+  if (current === direction) return (2 * direction) as Wind
+  if (current === 2 * direction) return 0
+  return direction
+}
+
 export interface Motor {
   setPlaying(playing: boolean): void
+  // Winds at `wind` × WIND_SPEED, overriding play; back to 0, the motor plays or stops as before.
+  setWind(wind: Wind): void
   setSpeed(speed: number): void
   setFlutter(flutter: number): void
   setSmoothing(smoothing: number): void
@@ -35,6 +51,7 @@ export interface Motor {
 
 export function setupMotor(spool: Spool): Motor {
   let playing = false
+  let wind: Wind = 0
   // Current speed: eases up from 0 on play and back down to 0 on stop.
   let speed = 0
   let flutter = 0
@@ -53,9 +70,10 @@ export function setupMotor(spool: Spool): Motor {
     const dt = (now - last) / 1000
     last = now
     const factor = smoothingFactor(smoothing, dt)
-    speed += ((playing ? targetSpeed : 0) - speed) * factor
+    const goal = wind !== 0 ? wind * WIND_SPEED : playing ? targetSpeed : 0
+    speed += (goal - speed) * factor
     flutter += (targetFlutter - flutter) * factor
-    if (!playing && Math.abs(speed) < 0.001) {
+    if (!playing && wind === 0 && Math.abs(speed) < 0.001) {
       speed = 0
       running = false
       return
@@ -70,17 +88,23 @@ export function setupMotor(spool: Spool): Motor {
     requestAnimationFrame(frame)
   }
 
+  // A quick Stop then Play while winding down just resumes the loop that's still running.
+  const start = () => {
+    if (running || (!playing && wind === 0)) return
+    running = true
+    flutter = targetFlutter
+    last = performance.now()
+    requestAnimationFrame(frame)
+  }
+
   return {
     setPlaying(value) {
-      if (value === playing) return
       playing = value
-      // A quick Stop then Play while winding down just resumes the loop that's still running.
-      if (playing && !running) {
-        running = true
-        flutter = targetFlutter
-        last = performance.now()
-        requestAnimationFrame(frame)
-      }
+      start()
+    },
+    setWind(value) {
+      wind = value
+      start()
     },
     setSpeed: (value) => (targetSpeed = value),
     setFlutter: (value) => (targetFlutter = value),

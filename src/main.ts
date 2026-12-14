@@ -2,7 +2,9 @@ import './style.css'
 import { setupAudioOutput } from './audio-output.ts'
 import { FADERS, setupDeck } from './deck.ts'
 import { makeValueEditable } from './editable-value.ts'
+import { icon, showPlayIcon, showWindButton } from './icons.ts'
 import { setupMidiInput } from './midi-input.ts'
+import { nextWind, type Wind } from './motor.ts'
 import { saveFile } from './storage.ts'
 
 const DECK_COUNT = 2
@@ -15,8 +17,10 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 </section>
 <section id="bottom-left" class="panel">
   <div class="transport">
-    <button id="master-play" type="button">Play</button>
-    <button id="master-reset" type="button">Reset</button>
+    <button id="master-to-start" type="button" aria-label="Back to start" title="Back to start">${icon('to-start')}</button>
+    <button id="master-rewind" type="button" aria-label="Rewind" title="Rewind" aria-pressed="false">${icon('rewind')}</button>
+    <button id="master-play" type="button" aria-label="Play" title="Play">${icon('play')}</button>
+    <button id="master-fast-forward" type="button" aria-label="Fast forward" title="Fast forward" aria-pressed="false">${icon('fast-forward')}</button>
   </div>
   <label class="control">
     <span>Crossfade <output id="crossfade-value">0.00</output></span>
@@ -44,7 +48,7 @@ rememberOpen('device-settings', 'device-settings:open')
 
 const el = (id: string) => document.querySelector<HTMLElement>(`#${id}`)!
 const decks = Array.from(document.querySelectorAll<HTMLElement>('.deck'), (container, i) =>
-  setupDeck(container, i, () => updateMasterPlay()),
+  setupDeck(container, i, () => updateMasterTransport()),
 )
 
 setupAudioOutput(
@@ -86,13 +90,31 @@ function togglePlayingAll() {
   for (const deck of decks) deck.setPlaying(playing)
 }
 
+// Master fast forward and rewind step every deck together, as a deck's own button does: once to wind that
+// way, twice for double speed, a third time to stop. Decks that differ start over at single speed.
+const sharedWind = (): Wind => {
+  const wind = decks[0].getWind()
+  return decks.every((deck) => deck.getWind() === wind) ? wind : 0
+}
+function stepWindingAll(direction: -1 | 1) {
+  const next = nextWind(sharedWind(), direction)
+  for (const deck of decks) deck.setWind(next)
+}
+
 const masterPlay = el('master-play')
-// The master button reads Pause while any deck is playing, since pressing it would pause them all.
-function updateMasterPlay() {
-  masterPlay.textContent = decks.some((deck) => deck.isPlaying()) ? 'Pause' : 'Play'
+const masterRewind = el('master-rewind')
+const masterForward = el('master-fast-forward')
+// The master Play reads Pause while any deck is playing, since pressing it would pause them all; the
+// wind buttons are lit while every deck winds their way at the same speed.
+function updateMasterTransport() {
+  showPlayIcon(masterPlay, decks.some((deck) => deck.isPlaying()))
+  showWindButton(masterRewind, -sharedWind())
+  showWindButton(masterForward, sharedWind())
 }
 masterPlay.addEventListener('click', togglePlayingAll)
-el('master-reset').addEventListener('click', () => {
+masterRewind.addEventListener('click', () => stepWindingAll(-1))
+masterForward.addEventListener('click', () => stepWindingAll(1))
+el('master-to-start').addEventListener('click', () => {
   for (const deck of decks) deck.reset()
 })
 
@@ -119,8 +141,10 @@ makeValueEditable(crossfade, crossfadeValue, updateCrossfade)
 updateCrossfade()
 
 // MIDI mapping, in blocks of CONTROLLERS_PER_DECK controllers per deck (deck 1 from CC0, deck 2 from CC8):
-// the first at 0 pauses and above 0 plays; the second above 0 resets (0, e.g. a button release, is ignored);
-// the next four drive the Speed, Flutter, Smooth and Volume faders.
+// the first at 0 pauses and above 0 plays; the second above 0 goes back to the start (0, e.g. a button
+// release, is ignored); the next four drive the Speed, Flutter, Smooth and Volume faders; the last two
+// rewind and fast forward while above 0, like a held button: at single speed up to 63, double from 64 (a
+// button sending 127 winds at double speed).
 const CONTROLLERS_PER_DECK = 8
 midiInput.onMessage((data) => {
   if (data.length < 3) return
@@ -139,6 +163,11 @@ midiInput.onMessage((data) => {
   if (offset === 0) deck.setPlaying(value > 0)
   else if (offset === 1 && value > 0) deck.reset()
   else if (offset >= 2 && offset < 2 + FADERS.length) deck.setFader(FADERS[offset - 2], value)
+  else if (offset === 6 || offset === 7) {
+    const direction = offset === 6 ? -1 : 1
+    if (value > 0) deck.setWind((direction * (value >= 64 ? 2 : 1)) as Wind)
+    else if (Math.sign(deck.getWind()) === direction) deck.setWind(0)
+  }
 })
 
 // Escape lets go of focus and collapses every expandable area. An in-place value edit handles its own

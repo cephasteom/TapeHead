@@ -1,0 +1,29 @@
+// Transport icons as inline SVG, drawn in the button's text colour. Shapes rather than characters,
+// since fonts draw ⏮ ⏪ ⏩ inconsistently and some render them as emoji.
+const PATHS = {
+  play: 'M7 4.5v15l12.5-7.5z',
+  pause: 'M6 4.5h4.5v15H6zM13.5 4.5H18v15h-4.5z',
+  rewind: 'M12 6v12L3 12zM21 6v12l-9-6z',
+  'fast-forward': 'M3 6v12l9-6zM12 6v12l9-6z',
+  'to-start': 'M5 5h3v14H5zM20 5v14L9 12z',
+} as const
+
+export type IconName = keyof typeof PATHS
+
+export function icon(name: IconName): string {
+  return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${PATHS[name]}" /></svg>`
+}
+
+// Lights a fast forward or rewind button by how fast it winds its way: `level` 1 or 2, or 0 (or less) for off.
+export function showWindButton(button: HTMLElement, level: number) {
+  button.setAttribute('aria-pressed', String(level > 0))
+  button.dataset.level = String(Math.max(0, level))
+}
+
+// Shows Play or Pause on a play button, with a label to match for screen readers and the tooltip.
+export function showPlayIcon(button: HTMLElement, playing: boolean) {
+  const label = playing ? 'Pause' : 'Play'
+  button.innerHTML = icon(playing ? 'pause' : 'play')
+  button.setAttribute('aria-label', label)
+  button.title = label
+}

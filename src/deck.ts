@@ -1,9 +1,10 @@
 import { setupAudio, type AudioPlayer } from './audio.ts'
 import { setupSpool } from './spool.ts'
 import { makeValueEditable } from './editable-value.ts'
+import { icon, showPlayIcon, showWindButton } from './icons.ts'
 import { setupMidi } from './midi.ts'
 import { setupMidiOutput } from './midi-output.ts'
-import { BASE_REVOLUTIONS_PER_SECOND, setupMotor } from './motor.ts'
+import { BASE_REVOLUTIONS_PER_SECOND, nextWind, setupMotor, type Wind } from './motor.ts'
 import { deleteFile, loadFiles, saveFile, type Slot, type StoredFile } from './storage.ts'
 
 const EXTENSIONS: Record<string, Slot> = {
@@ -43,8 +44,14 @@ export interface Deck {
   audio: AudioPlayer
   // Where the audio channel dropdown goes; the audio device is chosen once for every deck.
   audioChannelContainer: HTMLElement
+  // Playing, and not fast forwarding or rewinding.
   isPlaying(): boolean
+  // Plays or pauses, ending any fast forward or rewind.
   setPlaying(playing: boolean): void
+  // Fast forward (1, 2 for double speed), rewind (-1, -2) or neither (0).
+  getWind(): Wind
+  // Fast forwards or rewinds; back to 0, the deck plays or stays paused as it was before.
+  setWind(wind: Wind): void
   // Sends the spool and every file back to the start.
   reset(): void
   setBend(bend: number): void
@@ -61,8 +68,8 @@ export interface Deck {
 // One spool with its own motor, files, controls and routing, rendered into `container`.
 // `index` (0-based) keeps its elements, saved settings and stored files apart from the other decks';
 // the first deck uses the keys there were before there were several, so nothing saved is lost.
-// `onPlayingChange` is called whenever the deck starts or stops playing.
-export function setupDeck(container: HTMLElement, index: number, onPlayingChange: () => void = () => {}): Deck {
+// `onTransportChange` is called whenever the deck starts or stops playing or winding.
+export function setupDeck(container: HTMLElement, index: number, onTransportChange: () => void = () => {}): Deck {
   const id = `deck${index + 1}`
   const suffix = index === 0 ? '' : `:${index + 1}`
   const prefix = index === 0 ? '' : `${id}:`
@@ -75,8 +82,10 @@ export function setupDeck(container: HTMLElement, index: number, onPlayingChange
     <button class="clear-loop" type="button" disabled>Clear</button>
   </div>
   <div class="transport">
-    <button class="play" type="button">Play</button>
-    <button class="reset" type="button">Reset</button>
+    <button class="to-start" type="button" aria-label="Back to start" title="Back to start">${icon('to-start')}</button>
+    <button class="rewind" type="button" aria-label="Rewind" title="Rewind" aria-pressed="false">${icon('rewind')}</button>
+    <button class="play" type="button" aria-label="Play" title="Play">${icon('play')}</button>
+    <button class="fast-forward" type="button" aria-label="Fast forward" title="Fast forward" aria-pressed="false">${icon('fast-forward')}</button>
   </div>
   <div class="toggles">
     <button type="button" class="toggle" aria-controls="${id}-files-panel">Files</button>
@@ -263,22 +272,41 @@ export function setupDeck(container: HTMLElement, index: number, onPlayingChange
     input.click()
   })
 
+  // Fast forward and rewind override play while on: turning one off goes back to playing or paused as before.
+  // Play while winding stops the winding and plays.
   const playButton = el<HTMLButtonElement>('.play')
+  const rewindButton = el<HTMLButtonElement>('.rewind')
+  const forwardButton = el<HTMLButtonElement>('.fast-forward')
   let playing = false
+  let wind: Wind = 0
+  const showTransport = () => {
+    showPlayIcon(playButton, playing && wind === 0)
+    showWindButton(rewindButton, -wind)
+    showWindButton(forwardButton, wind)
+    onTransportChange()
+  }
+  const setWind = (value: Wind) => {
+    wind = value
+    motor.setWind(wind)
+    showTransport()
+  }
   const setPlaying = (value: boolean) => {
     playing = value
+    wind = 0
+    motor.setWind(0)
     motor.setPlaying(playing)
-    playButton.textContent = playing ? 'Pause' : 'Play'
-    onPlayingChange()
+    showTransport()
   }
-  playButton.addEventListener('click', () => setPlaying(!playing))
+  playButton.addEventListener('click', () => setPlaying(wind !== 0 || !playing))
+  rewindButton.addEventListener('click', () => setWind(nextWind(wind, -1)))
+  forwardButton.addEventListener('click', () => setWind(nextWind(wind, 1)))
   const reset = () => {
     engaged = false
     spool.reset()
     audio.reset()
     midi.reset()
   }
-  el('.reset').addEventListener('click', reset)
+  el('.to-start').addEventListener('click', reset)
 
   // Loop: pressing it on marks where the loop starts and pressing it off marks where it ends. From then
   // on the spool, audio and MIDI each hold to the stretch between the marks once inside it, wrapping
@@ -382,8 +410,10 @@ export function setupDeck(container: HTMLElement, index: number, onPlayingChange
   return {
     audio,
     audioChannelContainer: el('.audio-out-channel'),
-    isPlaying: () => playing,
+    isPlaying: () => playing && wind === 0,
     setPlaying,
+    getWind: () => wind,
+    setWind,
     reset,
     setBend: motor.setBend,
     setFader(fader, value) {
