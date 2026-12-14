@@ -20,8 +20,9 @@ const app = document.querySelector<HTMLDivElement>('#app')!
 app.innerHTML = `
 <section id="left" class="panel">
   <small class="byline">// Cephas Teom</small>
-  <h1>TapeWinder</h1>
-  <p>Play MIDI or audio on tape; wind by hand or by motor. Drag and drop MIDI, WAV and MP3 files into the files section below each reel.</p>
+  <h1>TapeHead</h1>
+  <p>Play MIDI or audio on a tape deck, winding the reels by hand or by motor.</p>
+  <p>Drag and drop MIDI, WAV or MP3 files into the Files section below the reels, then adjust the tape's behaviour and colour in the Controls section.</p>
 </section>
 <section id="bottom-left" class="panel"></section>
 ${'<section class="panel deck"></section>'.repeat(DECK_COUNT)}
