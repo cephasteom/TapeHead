@@ -7,6 +7,10 @@
 // does for the spool and MIDI). Over the last stretch before the loop's end it fades from the file there
 // into the file just before the loop's start, so when it wraps the sound carries straight on without a
 // click, in either direction.
+// The mix then goes through the reel's tape (tape/tape.ts), whose sound follows the playback speed.
+
+import type { TapeParams } from './tape/character.ts'
+import { createTape, FADE_BELOW_RATE, type Tape } from './tape/tape.ts'
 
 // The AudioWorkletGlobalScope isn't in TypeScript's DOM library.
 declare const sampleRate: number
@@ -17,8 +21,6 @@ declare function registerProcessor(name: string, processor: new () => AudioWorkl
 
 // Time constant (seconds) of the playback-rate smoothing done per sample.
 const RATE_SMOOTHING_SECONDS = 0.08
-// Below this speed the output fades to silence rather than holding a single sample.
-const FADE_BELOW_RATE = 0.05
 // Length (seconds of file) of the crossfade into a loop's start as the playhead nears its end.
 const LOOP_CROSSFADE_SECONDS = 0.015
 
@@ -29,6 +31,7 @@ export type ScrubMessage =
   | { seek: number }
   | { loop: 'start' | 'end' | 'clear' }
   | { rate: number }
+  | { tape: TapeParams }
 
 interface Track {
   channels: Float32Array[]
@@ -57,6 +60,10 @@ class ScrubProcessor extends AudioWorkletProcessor {
   // Whether the playhead has been inside the loop since the last seek; only then does it hold it.
   engaged = false
   smoothing = 1 - Math.exp(-1 / (RATE_SMOOTHING_SECONDS * sampleRate))
+  // Created by the first tape message, which player.ts sends as soon as the worklet starts.
+  tape: Tape | undefined
+  // The playback rate at each sample of the block, for the tape.
+  rates = new Float32Array(128)
 
   constructor() {
     super()
@@ -93,6 +100,9 @@ class ScrubProcessor extends AudioWorkletProcessor {
         this.loop = undefined
         this.loopStart = undefined
       }
+    } else if ('tape' in data) {
+      if (this.tape) this.tape.set(data.tape)
+      else this.tape = createTape(sampleRate, data.tape)
     } else {
       this.target = data.rate
     }
@@ -111,9 +121,11 @@ class ScrubProcessor extends AudioWorkletProcessor {
     const length = this.length
     if (length === 0) return true
     const crossfade = LOOP_CROSSFADE_SECONDS * sampleRate
+    if (this.rates.length !== output[0].length) this.rates = new Float32Array(output[0].length)
     for (let i = 0; i < output[0].length; i++) {
       this.rate += (this.target - this.rate) * this.smoothing
       this.position += this.rate
+      this.rates[i] = this.rate
       const loop = this.loop
       // Mix weights for the file at the playhead and at the same point a loop's length earlier.
       let here = 1
@@ -149,6 +161,7 @@ class ScrubProcessor extends AudioWorkletProcessor {
         }
       }
     }
+    this.tape?.process(output, this.rates)
     return true
   }
 }

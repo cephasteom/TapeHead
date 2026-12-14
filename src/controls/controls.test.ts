@@ -4,12 +4,19 @@ import { deckKeyLabel, faderController, faderOf, masterKeyLabel } from './mappin
 import { crossfadeFromMidi } from './midi-map.ts'
 
 describe('mappings', () => {
-  it('numbers the fader controllers from CC4, deck by deck', () => {
-    expect(faderController(0, 'speed')).toBe(4)
-    expect(faderController(0, 'volume')).toBe(7)
-    expect(faderController(1, 'speed')).toBe(8)
-    expect(faderOf(11)).toEqual({ deck: 1, fader: 'volume' })
+  it('maps Volume to CC1-2 and the other faders from CC4, deck by deck', () => {
+    expect(faderController(0, 'volume')).toBe(1)
+    expect(faderController(1, 'volume')).toBe(2)
+    expect(faderOf(1)).toEqual({ deck: 0, fader: 'volume' })
+    expect(faderOf(2)).toEqual({ deck: 1, fader: 'volume' })
     expect(faderOf(3)).toBeUndefined()
+    expect(faderController(0, 'tape')).toBe(4)
+    expect(faderController(0, 'smoothing')).toBe(7)
+    expect(faderController(1, 'tape')).toBe(8)
+    expect(faderController(1, 'speed')).toBe(9)
+    expect(faderOf(5)).toEqual({ deck: 0, fader: 'speed' })
+    expect(faderOf(11)).toEqual({ deck: 1, fader: 'smoothing' })
+    expect(faderOf(12)).toBeUndefined()
   })
   it('labels the keys', () => {
     expect(deckKeyLabel('play', 0)).toBe('Key: E')
@@ -29,6 +36,8 @@ describe('setting keys', () => {
   it('keeps the first deck unmarked', () => {
     expect(keys.slider('speed', 0)).toBe('slider:speed')
     expect(keys.slider('speed', 1)).toBe('slider:speed:2')
+    expect(keys.slider('tape', 0)).toBe('slider:tape')
+    expect(keys.slider('tape', 1)).toBe('slider:tape:2')
     expect(keys.slider('crossfade')).toBe('slider:crossfade')
     expect(keys.openPanel(0)).toBe('open-panel')
     expect(keys.openPanel(1)).toBe('open-panel:2')

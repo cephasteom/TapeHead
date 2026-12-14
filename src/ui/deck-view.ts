@@ -53,6 +53,14 @@ export function mountDeckView(container: HTMLElement, deck: Deck, files: DeckFil
   <div class="toggle-panel" id="${id}-controls-panel">
   <div class="settings-body">
   <label class="control">
+    <span>Volume <output class="volume-value">1.00</output></span>
+    <input class="volume" type="range" min="0" max="1.25" step="0.01" value="1" ${faderMap('volume')} />
+  </label>
+  <label class="control">
+    <span>Tape <output class="tape-value">0.00</output></span>
+    <input class="tape" type="range" min="0" max="1" step="0.01" value="0" ${faderMap('tape')} />
+  </label>
+  <label class="control">
     <span>Speed <output class="speed-value">1.00</output></span>
     <input class="speed" type="range" min="-2" max="2" step="0.01" value="1" ${faderMap('speed')} />
   </label>
@@ -63,10 +71,6 @@ export function mountDeckView(container: HTMLElement, deck: Deck, files: DeckFil
   <label class="control">
     <span>Smooth <output class="smoothing-value">0.00</output></span>
     <input class="smoothing" type="range" min="0" max="1" step="0.01" value="0.2" ${faderMap('smoothing')} />
-  </label>
-  <label class="control">
-    <span>Volume <output class="volume-value">1.00</output></span>
-    <input class="volume" type="range" min="0" max="1.25" step="0.01" value="1" ${faderMap('volume')} />
   </label>
   </div>
   </div>
@@ -129,6 +133,7 @@ export function mountDeckView(container: HTMLElement, deck: Deck, files: DeckFil
     flutter: fader('flutter', deck.setFlutter),
     smoothing: fader('smoothing', deck.setSmoothing),
     volume: fader('volume', deck.setVolume),
+    tape: fader('tape', deck.setTape),
   }
 
   mountMidiOutputSelects(deck.midiOutput, el('.midi-out-device'), el('.midi-out-channel'), index)

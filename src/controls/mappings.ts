@@ -15,22 +15,32 @@ export const COMMAND_KEYS: Record<Command, [reel1: string, reel2: string]> = {
   'clear-loop': ['KeyS', 'KeyJ'],
 }
 
-// A deck's Controls faders, in the order their MIDI controllers run.
-export const FADERS = ['speed', 'flutter', 'smoothing', 'volume'] as const
+// A deck's Controls faders, in the order they appear: Volume, then the faders that run in a block per reel.
+export const BLOCK_FADERS = ['tape', 'speed', 'flutter', 'smoothing'] as const
+export const FADERS = ['volume', ...BLOCK_FADERS] as const
 export type Fader = (typeof FADERS)[number]
 
-// MIDI controllers drive the sliders only: CC0 is the crossfader, CC4-7 reel 1's Speed, Flutter, Smooth
-// and Volume, CC8-11 reel 2's. Pitch bend brakes or pushes every spool.
+// MIDI controllers drive the sliders only: CC0 is the crossfader, CC1-2 reel 1's and reel 2's Volume,
+// CC4-7 reel 1's Tape, Speed, Flutter and Smooth, and CC8-11 reel 2's. Pitch bend brakes or pushes every spool.
 export const CROSSFADE_CONTROLLER = 0
-const FIRST_FADER_CONTROLLER = 4
+const FIRST_VOLUME_CONTROLLER = 1
+const FIRST_BLOCK_CONTROLLER = 4
+const REELS = 2
+const LAST_BLOCK_CONTROLLER = FIRST_BLOCK_CONTROLLER + REELS * BLOCK_FADERS.length - 1
 
-export const faderController = (deck: number, fader: Fader) => FIRST_FADER_CONTROLLER + deck * FADERS.length + FADERS.indexOf(fader)
+export function faderController(deck: number, fader: Fader) {
+  if (fader === 'volume') return FIRST_VOLUME_CONTROLLER + deck
+  return FIRST_BLOCK_CONTROLLER + deck * BLOCK_FADERS.length + BLOCK_FADERS.indexOf(fader)
+}
 
 // Which deck and fader a controller moves, if any.
 export function faderOf(controller: number): { deck: number; fader: Fader } | undefined {
-  const offset = controller - FIRST_FADER_CONTROLLER
-  if (offset < 0) return undefined
-  return { deck: Math.floor(offset / FADERS.length), fader: FADERS[offset % FADERS.length] }
+  if (controller >= FIRST_VOLUME_CONTROLLER && controller < FIRST_VOLUME_CONTROLLER + REELS) {
+    return { deck: controller - FIRST_VOLUME_CONTROLLER, fader: 'volume' }
+  }
+  if (controller < FIRST_BLOCK_CONTROLLER || controller > LAST_BLOCK_CONTROLLER) return undefined
+  const offset = controller - FIRST_BLOCK_CONTROLLER
+  return { deck: Math.floor(offset / BLOCK_FADERS.length), fader: BLOCK_FADERS[offset % BLOCK_FADERS.length] }
 }
 
 // Hover text naming a control's mapping.

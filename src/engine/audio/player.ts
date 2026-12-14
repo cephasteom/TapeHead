@@ -1,5 +1,6 @@
 import workletUrl from './scrub-worklet.ts?worker&url'
 import type { ScrubMessage } from './scrub-worklet.ts'
+import { tapeCharacter } from './tape/character.ts'
 
 export interface AudioPlayer {
   // Playback speed: 1 is normal, negative plays backwards.
@@ -21,8 +22,14 @@ export interface AudioPlayer {
   // Scales one file's level; 1 is unchanged. Applies to the file whenever it is added.
   setVolume(id: string, volume: number): void
   // Scales the level of every file together, on top of each file's own volume; 1 is unchanged.
-  setMasterVolume(volume: number): void
+  // Glides to the new level over about `fade` seconds rather than jumping, which would click.
+  setMasterVolume(volume: number, fade?: number): void
+  // How much tape sound, 0 (clean) to 1, moving through tape characters on the way (see tape/character.ts).
+  setTape(amount: number): void
 }
+
+// Seconds over which a level change from a slider (volume, crossfader) is smoothed.
+const SLIDER_FADE = 0.015
 
 // Mixes the files on one playhead in an AudioWorklet (scrub-worklet.ts), played at whatever rate it is given.
 export function createAudioPlayer(): AudioPlayer {
@@ -33,6 +40,7 @@ export function createAudioPlayer(): AudioPlayer {
   let channel: number | undefined
   const volumes = new Map<string, number>()
   let masterVolume = 1
+  let tape = 0
   let master: GainNode | undefined
   let routing: { splitter: ChannelSplitterNode; merger: ChannelMergerNode } | undefined
 
@@ -66,6 +74,7 @@ export function createAudioPlayer(): AudioPlayer {
       context = new AudioContext()
       await context.audioWorklet.addModule(workletUrl)
       node = new AudioWorkletNode(context, 'scrub', { outputChannelCount: [2] })
+      send({ tape: tapeCharacter(tape) })
       master = new GainNode(context, { gain: masterVolume })
       route()
     })())
@@ -88,9 +97,16 @@ export function createAudioPlayer(): AudioPlayer {
       volumes.set(id, volume)
       send({ volume: id, gain: volume })
     },
-    setMasterVolume(volume) {
+    setMasterVolume(volume, fade = SLIDER_FADE) {
       masterVolume = volume
-      if (master) master.gain.value = volume
+      if (!context || !master) return
+      // setTargetAtTime glides from wherever the gain is now, even mid-fade; ~3 time constants reach the target.
+      master.gain.cancelScheduledValues(context.currentTime)
+      master.gain.setTargetAtTime(volume, context.currentTime, fade / 3)
+    },
+    setTape(amount) {
+      tape = amount
+      send({ tape: tapeCharacter(tape) })
     },
     setChannel(next) {
       channel = next

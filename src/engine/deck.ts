@@ -9,6 +9,8 @@ import { createSpool, type Spool } from './spool.ts'
 // A loop shorter than this (seconds of tape at speed 1) is taken as a slip and cleared instead.
 const MIN_LOOP_SECONDS = 0.05
 const MIN_LOOP_RADIANS = MIN_LOOP_SECONDS * BASE_REVOLUTIONS_PER_SECOND * 2 * Math.PI
+// Seconds over which mute and unmute fade the sound out and in, so they never click.
+const MUTE_FADE = 0.08
 
 export interface Deck {
   readonly spool: Spool
@@ -57,6 +59,8 @@ export interface Deck {
   setFlutter(flutter: number): void
   setSmoothing(smoothing: number): void
   setBend(bend: number): void
+  // How much tape sound, 0 (clean) to 1; see audio/tape/character.ts.
+  setTape(amount: number): void
 }
 
 // One spool with its own motor, audio and MIDI players.
@@ -91,9 +95,9 @@ export function createDeck(): Deck {
   let volume = 1
   let crossfadeGain = 1
 
-  const applyLevel = () => {
+  const applyLevel = (fade?: number) => {
     const level = muted ? 0 : volume * crossfadeGain
-    audio.setMasterVolume(level)
+    audio.setMasterVolume(level, fade)
     midiOutput.setMasterVolume(level)
   }
 
@@ -178,7 +182,7 @@ export function createDeck(): Deck {
     isMuted: () => muted,
     setMuted(value) {
       muted = value
-      applyLevel()
+      applyLevel(MUTE_FADE)
       changed()
     },
     setVolume(value) {
@@ -197,5 +201,6 @@ export function createDeck(): Deck {
       spool.setSmoothing(value)
     },
     setBend: motor.setBend,
+    setTape: audio.setTape,
   }
 }
