@@ -1,0 +1,119 @@
+/* The Files / Controls / Routing toggles and the panels they open, and the master Routing section. */
+
+.toggles {
+  display: flex;
+  gap: 1.5rem;
+}
+
+.toggle {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+}
+
+.settings summary,
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--nickel);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.settings summary::-webkit-details-marker {
+  display: none;
+}
+
+.settings summary::before,
+.toggle::before {
+  content: '';
+  width: 0.75rem;
+  height: 0.5rem;
+  background: var(--color-nickel);
+  mask: no-repeat center / contain
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  transform: rotate(-90deg);
+  transition: transform 0.15s;
+}
+
+.settings[open] summary::before,
+.toggle[aria-expanded='true']::before {
+  transform: none;
+}
+
+.settings summary:hover,
+.settings summary:focus-visible,
+.toggle:hover,
+.toggle:focus-visible {
+  color: var(--color-vite);
+  outline: none;
+}
+
+.settings summary:hover::before,
+.settings summary:focus-visible::before,
+.toggle:hover::before,
+.toggle:focus-visible::before {
+  background: var(--color-vite);
+}
+
+.settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+/* The Files, Controls and Routing panels grow and shrink by animating their single grid row from 0fr to 1fr.
+   A closed panel's negative margin cancels the gap before it. The body has no padding, since padding
+   would keep a closed row from reaching zero height and leave a gap at the bottom. */
+.toggle-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-top: -1rem;
+  overflow: hidden;
+  transition:
+    grid-template-rows 0.3s ease,
+    margin-top 0.3s ease;
+}
+
+.toggle-panel.open {
+  grid-template-rows: 1fr;
+  margin-top: 0;
+}
+
+.toggle-panel > .settings-body {
+  min-height: 0;
+  overflow: hidden;
+  margin-top: 0;
+}
+
+/* Grow and shrink the settings smoothly. interpolate-size lets block-size animate to and from auto;
+   browsers without it simply open and close at once. */
+.settings {
+  interpolate-size: allow-keywords;
+}
+
+.settings::details-content {
+  block-size: 0;
+  overflow: hidden;
+  transition:
+    block-size 0.3s ease,
+    content-visibility 0.3s allow-discrete;
+}
+
+.settings[open]::details-content {
+  block-size: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings::details-content,
+  .settings summary::before,
+  .toggle::before,
+  .toggle-panel {
+    transition: none;
+  }
+}

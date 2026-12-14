@@ -1,0 +1,106 @@
+/* Labels, sliders and dropdowns. */
+
+label {
+  color: var(--color-white);
+  font-size: 1rem;
+}
+
+.control {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+input[type='range'] {
+  appearance: none;
+  width: 100%;
+  height: 18px;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+}
+
+input[type='range']::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--color-nickel);
+}
+
+input[type='range']::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--color-nickel);
+}
+
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -6px;
+  border: none;
+  border-radius: 50%;
+  background: var(--color-white);
+}
+
+input[type='range']::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 50%;
+  background: var(--color-white);
+}
+
+input[type='range']:focus-visible {
+  outline: none;
+}
+
+input[type='range']:hover::-webkit-slider-thumb,
+input[type='range']:focus-visible::-webkit-slider-thumb {
+  background: var(--color-vite);
+}
+
+input[type='range']:hover::-moz-range-thumb,
+input[type='range']:focus-visible::-moz-range-thumb {
+  background: var(--color-vite);
+}
+
+input[type='range']:active::-webkit-slider-thumb {
+  background: var(--color-electric);
+}
+
+input[type='range']:active::-moz-range-thumb {
+  background: var(--color-electric);
+}
+
+input[type='range']:active {
+  cursor: grabbing;
+}
+
+select {
+  width: 100%;
+  padding: 0.5rem 2rem 0.5rem 1.25rem;
+  border: 3px solid var(--color-nickel);
+  border-radius: 999px;
+  background: no-repeat right 1rem center / 0.75rem
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  color: inherit;
+  font: inherit;
+  appearance: none;
+  cursor: pointer;
+}
+
+select:hover,
+select:focus-visible {
+  border-color: var(--color-vite);
+  outline: none;
+}
+
+select:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+select:disabled:hover,
+select:disabled:focus-visible {
+  border-color: var(--color-nickel);
+}

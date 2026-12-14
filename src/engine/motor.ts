@@ -43,13 +43,15 @@ export interface Motor {
   setSpeed(speed: number): void
   setFlutter(flutter: number): void
   setSmoothing(smoothing: number): void
+  // Once a frame, while running: eases toward the wanted speed and turns the spool.
+  tick(now: number, dt: number): void
   // Briefly brakes or pushes the spool while the motor turns it, from -1 (friction that holds it still)
   // through 0 (none) to 1 (a slight push, MAX_BEND_BOOST faster). Applied and lifted at once, unlike
   // speed, so it suits brief changes such as a pitch bend.
   setBend(bend: number): void
 }
 
-export function setupMotor(spool: Spool): Motor {
+export function createMotor(spool: Spool): Motor {
   let playing = false
   let wind: Wind = 0
   // Current speed: eases up from 0 on play and back down to 0 on stop.
@@ -60,15 +62,13 @@ export function setupMotor(spool: Spool): Motor {
   // What the sliders ask for; speed and flutter ease toward these.
   let targetSpeed = 1
   let targetFlutter = 0
-  let last = 0
-  // The frame loop outlives `playing` while the motor winds down.
+  // Runs on past `playing` while the motor winds down.
   let running = false
   // Accumulated wobble time, so changing the rate never makes the wobble jump.
   let wobblePhase = 0
 
-  const frame = (now: number) => {
-    const dt = (now - last) / 1000
-    last = now
+  const tick = (now: number, dt: number) => {
+    if (!running) return
     const factor = smoothingFactor(smoothing, dt)
     const goal = wind !== 0 ? wind * WIND_SPEED : playing ? targetSpeed : 0
     speed += (goal - speed) * factor
@@ -85,19 +85,17 @@ export function setupMotor(spool: Spool): Motor {
       const radiansPerSecond = BASE_REVOLUTIONS_PER_SECOND * 2 * Math.PI * speed * wobbleFactor * (1 + bend * (bend > 0 ? MAX_BEND_BOOST : 1))
       spool.setAngle(spool.getAngle() + radiansPerSecond * dt, now)
     }
-    requestAnimationFrame(frame)
   }
 
-  // A quick Stop then Play while winding down just resumes the loop that's still running.
+  // A quick Stop then Play while winding down just carries on from the speed it has wound down to.
   const start = () => {
     if (running || (!playing && wind === 0)) return
     running = true
     flutter = targetFlutter
-    last = performance.now()
-    requestAnimationFrame(frame)
   }
 
   return {
+    tick,
     setPlaying(value) {
       playing = value
       start()

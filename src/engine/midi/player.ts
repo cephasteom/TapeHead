@@ -1,7 +1,6 @@
-import type { Spool } from './spool.ts'
-import type { MidiOutput } from './midi-output.ts'
-import { parseMidi, type MidiSong, type Note } from './midi-file.ts'
-import { trackSpoolSpeed } from './speed.ts'
+import type { MidiOutput } from '../../devices/midi-out.ts'
+import { createLoopRegion } from '../loop-region.ts'
+import { parseMidi, type MidiSong, type Note } from './file.ts'
 
 // Where a controller sits before the file first sets it. Only the pedals have a natural resting
 // value; for the rest, nothing is sent until the file says something.
@@ -9,6 +8,10 @@ const RESTING_CONTROLLERS = [64, 65, 66, 67, 68, 69]
 
 export interface MidiPlayer {
   load(blob: Blob | undefined): Promise<void>
+  // Playback speed: 1 is normal, negative plays backwards, 0 stops (ending any notes).
+  setSpeed(speed: number): void
+  // Once a frame: moves the playhead `dt` seconds' worth at the current speed, playing the notes it passes.
+  tick(dt: number): void
   // Moves back to the start of the file.
   reset(): void
   // Marks where a loop starts, at the playhead now; any loop already set is dropped.
@@ -25,19 +28,16 @@ interface Voice {
   remaining: number
 }
 
-// Scrubs through the notes at whatever speed the spool is turning, sending them to the MIDI
-// output. Notes start when the playhead passes them, in either direction. Pitch is fixed; a note lasts as long as the playhead takes
-// to cover its length, so faster turning means shorter notes.
-export function setupMidi(spool: Spool, output: MidiOutput): MidiPlayer {
+// Scrubs through the notes at whatever speed it is given, sending them to the MIDI output. Notes start
+// when the playhead passes them, in either direction. Pitch is fixed; a note lasts as long as the playhead
+// takes to cover its length, so faster turning means shorter notes.
+export function createMidiPlayer(output: MidiOutput): MidiPlayer {
   let song: MidiSong | undefined
   let loadToken = 0
   let position = 0
   let speed = 0
   let voices: Voice[] = []
-  let loop: { start: number; end: number } | undefined
-  let loopStart: number | undefined
-  // Whether the playhead has been inside the loop since the last reset; only then does it hold it.
-  let engaged = false
+  const loop = createLoopRegion()
 
   const release = (voice: Voice) => voice.end()
 
@@ -90,25 +90,15 @@ export function setupMidi(spool: Spool, output: MidiOutput): MidiPlayer {
     for (let i = firstIndex(notes, (note) => note.start >= from); i < notes.length && notes[i].start < to; i++) strike(notes[i])
   }
 
-  trackSpoolSpeed(spool, (value) => {
-    speed = value
-    if (value === 0) releaseAll()
-  })
-
-  let last = performance.now()
-  const frame = (now: number) => {
-    const dt = (now - last) / 1000
-    last = now
+  const tick = (dt: number) => {
     if (song && song.duration > 0 && speed !== 0) {
       const { duration } = song
       const delta = speed * dt
       const next = position + delta
-      const inside = loop !== undefined && next >= loop.start && next < loop.end
-      if (inside) engaged = true
-      const wraps = loop !== undefined && engaged && !inside
+      const wraps = loop.isOutside(next)
       // Each range is a stretch of the file the playhead just covered; looping can split it in two.
-      if (loop && wraps) {
-        const { start, end } = loop
+      if (wraps) {
+        const { start, end } = loop.get()!
         const span = end - start
         if (next >= end) {
           strikeBetween(position, end)
@@ -137,35 +127,23 @@ export function setupMidi(spool: Spool, output: MidiOutput): MidiPlayer {
       })
       sendControllers()
     }
-    requestAnimationFrame(frame)
   }
-  requestAnimationFrame(frame)
 
   return {
+    tick,
+    setSpeed(value) {
+      speed = value
+      if (value === 0) releaseAll()
+    },
     reset() {
       releaseAll()
       position = 0
-      engaged = false
+      loop.disengage()
       if (song) sendControllers()
     },
-    markLoopStart() {
-      loop = undefined
-      loopStart = position
-    },
-    markLoopEnd() {
-      if (loopStart === undefined) return
-      const start = Math.min(loopStart, position)
-      const end = Math.max(loopStart, position)
-      loopStart = undefined
-      if (end > start) {
-        loop = { start, end }
-        engaged = true
-      }
-    },
-    clearLoop() {
-      loop = undefined
-      loopStart = undefined
-    },
+    markLoopStart: () => loop.markStart(position),
+    markLoopEnd: () => void loop.markEnd(position),
+    clearLoop: () => loop.clear(),
     async load(blob) {
       const token = ++loadToken
       releaseAll()

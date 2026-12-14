@@ -1,0 +1,74 @@
+import { COMMANDS, runMasterCommand, type Command } from '../controls/commands.ts'
+import { controllerLabel, CROSSFADE_CONTROLLER, masterKeyLabel } from '../controls/mappings.ts'
+import type { Mixer } from '../engine/mixer.ts'
+import { keys, setting } from '../settings.ts'
+import { icon, showMuteButton, showPlayIcon, showWindButton } from './icons.ts'
+import { bindSlider, type Slider } from './slider.ts'
+
+export interface MasterView {
+  crossfade: Slider
+  // Where the Routing dropdowns go.
+  audioDeviceContainer: HTMLElement
+  midiInDeviceContainer: HTMLElement
+  midiInChannelContainer: HTMLElement
+}
+
+// Renders the master controls into `container`: transport and loop buttons that act on every deck, the
+// crossfader, and the Routing section.
+export function mountMasterView(container: HTMLElement, mixer: Mixer): MasterView {
+  const map = (command: Command) => `data-mapping="${masterKeyLabel(command)}"`
+  container.innerHTML = `
+  <div class="transport">
+    <button id="master-to-start" type="button" aria-label="Back to start" data-tip="Back to start" ${map('to-start')}>${icon('to-start')}</button>
+    <button id="master-rewind" type="button" aria-label="Rewind" data-tip="Rewind" aria-pressed="false" ${map('rewind')}>${icon('rewind')}</button>
+    <button id="master-play" type="button" aria-label="Play" data-tip="Play" ${map('play')}>${icon('play')}</button>
+    <button id="master-fast-forward" type="button" aria-label="Fast forward" data-tip="Fast forward" aria-pressed="false" ${map('fast-forward')}>${icon('fast-forward')}</button>
+    <button id="master-mute" class="mute" type="button" aria-label="Mute" data-tip="Mute every reel" aria-pressed="false" ${map('mute')}>${icon('sound')}</button>
+  </div>
+  <div class="transport loop-controls">
+    <button id="master-loop" class="loop" type="button" aria-pressed="false" data-tip="Loop every reel" ${map('loop')}>Loop</button>
+    <button id="master-clear-loop" type="button" data-tip="Clear every loop" ${map('clear-loop')} disabled>Clear</button>
+  </div>
+  <label class="control">
+    <span>Crossfade <output id="crossfade-value">0.00</output></span>
+    <input id="crossfade" type="range" min="-1" max="1" step="0.01" value="0" data-mapping="${controllerLabel(CROSSFADE_CONTROLLER)}" />
+  </label>
+  <details class="settings" id="device-settings">
+  <summary>Routing</summary>
+  <div class="devices">
+    <div id="audio-device"></div>
+    <div id="midi-in-device"></div>
+    <div id="midi-in-channel"></div>
+  </div>
+  </details>
+`
+  const el = <T extends HTMLElement = HTMLElement>(id: string) => container.querySelector<T>(`#${id}`)!
+
+  for (const command of COMMANDS) el(`master-${command}`).addEventListener('click', () => runMasterCommand(mixer, command))
+  // Each button reads as on when every deck agrees; Play reads Pause while any deck plays.
+  mixer.onChange(() => {
+    showPlayIcon(el('master-play'), mixer.isAnyPlaying())
+    showWindButton(el('master-rewind'), -mixer.getWind())
+    showWindButton(el('master-fast-forward'), mixer.getWind())
+    const loop = el('master-loop')
+    loop.setAttribute('aria-pressed', String(mixer.isMarkingLoop()))
+    loop.classList.toggle('set', mixer.hasLoop())
+    el<HTMLButtonElement>('master-clear-loop').disabled = !mixer.hasAnyLoop()
+    const mute = el('master-mute')
+    showMuteButton(mute, mixer.isMuted())
+    mute.dataset.tip = mixer.isMuted() ? 'Unmute every reel' : 'Mute every reel'
+  })
+
+  // Remember whether Routing is expanded; it starts collapsed.
+  const details = el<HTMLDetailsElement>('device-settings')
+  const routingOpen = setting(keys.deviceSettingsOpen)
+  details.open = routingOpen.get() === '1'
+  details.addEventListener('toggle', () => routingOpen.set(details.open ? '1' : '0'))
+
+  return {
+    crossfade: bindSlider(el<HTMLInputElement>('crossfade'), el<HTMLOutputElement>('crossfade-value'), keys.slider('crossfade'), mixer.setCrossfade),
+    audioDeviceContainer: el('audio-device'),
+    midiInDeviceContainer: el('midi-in-device'),
+    midiInChannelContainer: el('midi-in-channel'),
+  }
+}

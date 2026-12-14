@@ -1,0 +1,67 @@
+/* The Files box and its file rows. */
+
+.slot {
+  position: relative;
+  max-height: 14rem;
+  overflow: auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 1rem;
+  border: 1px solid var(--color-nickel);
+  border-radius: 6px;
+  background: var(--color-slate);
+}
+
+.slot:not(.full) {
+  border-style: dashed;
+  cursor: pointer;
+}
+
+.slot.dragging {
+  border-color: var(--color-vite);
+}
+
+.slot span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.slot.empty {
+  color: var(--color-grey);
+  background: var(--color-slate);
+  border-color: var(--color-nickel);
+}
+
+.file {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.file span {
+  flex: 1;
+  min-width: 0;
+}
+
+.clear {
+  flex: none;
+  width: auto;
+  height: 1.2rem;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--color-white);
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+.clear:hover,
+.clear:focus-visible {
+  color: var(--color-vite);
+  outline: none;
+}

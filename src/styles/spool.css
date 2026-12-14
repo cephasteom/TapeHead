@@ -1,0 +1,39 @@
+/* The spool: its track, knob and tail. */
+
+/* The spool takes whatever height the controls below leave over, so the controls always sit flush
+   with the bottom padding. Size containment lets the spool size itself to the shorter side of that space. */
+.spool-area {
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+
+.spool {
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  touch-action: none;
+}
+
+.spool-track {
+  fill: none;
+  stroke: var(--color-nickel);
+  stroke-width: 6;
+}
+
+.spool-tail path {
+  fill: none;
+  stroke: var(--color-white);
+  pointer-events: none;
+}
+
+.spool-knob {
+  fill: var(--color-white);
+  cursor: grab;
+}
+
+.spool-knob.active {
+  fill: var(--color-electric);
+  cursor: grabbing;
+}

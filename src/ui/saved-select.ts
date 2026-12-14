@@ -1,3 +1,5 @@
+import { setting } from '../settings.ts'
+
 export interface SavedSelect {
   // Stores the select's current value for next time.
   save(): void
@@ -6,16 +8,16 @@ export interface SavedSelect {
   restore(): boolean
 }
 
-// Remembers a select's value across visits under `key`, for options that may only appear later
-// (such as devices that are listed asynchronously).
+// Remembers a select's value across visits under `key` (see settings.ts), for options that may only appear
+// later (such as devices that are listed asynchronously).
 export function savedSelect(select: HTMLSelectElement, key: string): SavedSelect {
-  const storageKey = `select:${key}`
+  const stored = setting(key)
   return {
     save() {
-      localStorage.setItem(storageKey, select.value)
+      stored.set(select.value)
     },
     restore() {
-      const saved = localStorage.getItem(storageKey)
+      const saved = stored.get()
       if (saved === null || !Array.from(select.options).some((option) => option.value === saved)) return false
       select.value = saved
       return true

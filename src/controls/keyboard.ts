@@ -1,0 +1,35 @@
+import type { Deck } from '../engine/deck.ts'
+import type { Mixer } from '../engine/mixer.ts'
+import { COMMANDS, runDeckCommand, runMasterCommand, type Command } from './commands.ts'
+import { COMMAND_KEYS } from './mappings.ts'
+
+const keyCommands = new Map<string, { command: Command; deck: number }>()
+for (const command of COMMANDS) COMMAND_KEYS[command].forEach((code, deck) => keyCommands.set(code, { command, deck }))
+
+// Runs the keyboard mapping (see mappings.ts). `onEscape` lets go of focus and collapses whatever is open.
+export function setupKeyboard(decks: Deck[], mixer: Mixer, onEscape: () => void) {
+  // An in-place value edit handles its own Escape (cancel) and stops it before it gets here.
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') onEscape()
+  })
+
+  // Buttons already activate on space natively, so leave those events alone.
+  document.addEventListener('keydown', (event) => {
+    if (event.code !== 'Space' || event.repeat) return
+    if (event.target instanceof HTMLButtonElement) return
+    event.preventDefault()
+    mixer.togglePlaying()
+  })
+
+  document.addEventListener('keydown', (event) => {
+    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
+    const target = event.target
+    if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement) return
+    if (target instanceof HTMLElement && target.isContentEditable) return
+    const mapped = keyCommands.get(event.code)
+    if (!mapped) return
+    event.preventDefault()
+    if (event.shiftKey) runMasterCommand(mixer, mapped.command)
+    else runDeckCommand(decks[mapped.deck], mapped.command)
+  })
+}

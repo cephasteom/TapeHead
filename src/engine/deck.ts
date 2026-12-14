@@ -1,0 +1,201 @@
+import { createAudioPlayer, type AudioPlayer } from './audio/player.ts'
+import { createLoopRegion } from './loop-region.ts'
+import { createMidiPlayer, type MidiPlayer } from './midi/player.ts'
+import { createMidiOutput, type MidiOutput } from '../devices/midi-out.ts'
+import { BASE_REVOLUTIONS_PER_SECOND, createMotor, nextWind, type Wind } from './motor.ts'
+import { trackSpoolSpeed } from './speed.ts'
+import { createSpool, type Spool } from './spool.ts'
+
+// A loop shorter than this (seconds of tape at speed 1) is taken as a slip and cleared instead.
+const MIN_LOOP_SECONDS = 0.05
+const MIN_LOOP_RADIANS = MIN_LOOP_SECONDS * BASE_REVOLUTIONS_PER_SECOND * 2 * Math.PI
+
+export interface Deck {
+  readonly spool: Spool
+  readonly audio: AudioPlayer
+  readonly midi: MidiPlayer
+  readonly midiOutput: MidiOutput
+  // Calls `listener` whenever the deck starts or stops playing or winding, its loop changes or it is muted.
+  onChange(listener: () => void): void
+  // Once a frame: moves the spool and plays what it passes.
+  tick(now: number, dt: number): void
+
+  // Playing, and not fast forwarding or rewinding.
+  isPlaying(): boolean
+  // Plays or pauses, ending any fast forward or rewind.
+  setPlaying(playing: boolean): void
+  // What the Play button does: plays when paused or winding, pauses when playing.
+  togglePlaying(): void
+  // Fast forward (1, 2 for double speed), rewind (-1, -2) or neither (0).
+  getWind(): Wind
+  // Fast forwards or rewinds, holding to any loop; back to 0, the deck plays or stays paused as it was before.
+  setWind(wind: Wind): void
+  // What the fast forward (1) and rewind (-1) buttons do: wind that way, then double speed, then stop.
+  stepWind(direction: -1 | 1): void
+  // Sends the spool and every file back to the start, dropping any loop.
+  reset(): void
+
+  // Whether a loop's start is marked and its end not yet; whether a loop is set.
+  isMarkingLoop(): boolean
+  hasLoop(): boolean
+  // Drops any loop (or one being marked) and marks a new loop's start here.
+  markLoopStart(): void
+  // Marks the end of the loop being marked, if any, and starts looping.
+  markLoopEnd(): void
+  // What the Loop button does: marks a start, or the end of the loop being marked.
+  toggleLoop(): void
+  clearLoop(): void
+
+  isMuted(): boolean
+  // Silences the deck without touching its volume.
+  setMuted(muted: boolean): void
+  setVolume(volume: number): void
+  // Scales the deck's level on top of its volume; the master crossfader sets it.
+  setCrossfadeGain(gain: number): void
+
+  setSpeed(speed: number): void
+  setFlutter(flutter: number): void
+  setSmoothing(smoothing: number): void
+  setBend(bend: number): void
+}
+
+// One spool with its own motor, audio and MIDI players.
+//
+// Fast forward and rewind override play while on: turning one off goes back to playing or paused as before.
+// Play while winding stops the winding and plays. Fast forward and rewind keep any loop, winding round it
+// at their own speed and direction; back to start drops it (or one being marked), so the tape is free to move.
+//
+// Loop: the first press marks where the loop starts and the second where it ends. From then on the spool,
+// audio and MIDI each hold to the stretch between the marks once inside it, wrapping round in either
+// direction. Each marks its own position, as each keeps its own playhead. Clear drops the loop, and the
+// tape plays on from wherever it is.
+export function createDeck(): Deck {
+  const spool = createSpool()
+  const motor = createMotor(spool)
+  const audio = createAudioPlayer()
+  const midiOutput = createMidiOutput()
+  const midi = createMidiPlayer(midiOutput)
+  // In spool travel.
+  const loop = createLoopRegion(MIN_LOOP_RADIANS)
+  const trackSpeed = trackSpoolSpeed(spool, (speed) => {
+    audio.setRate(speed)
+    midi.setSpeed(speed)
+  })
+
+  const listeners: (() => void)[] = []
+  const changed = () => listeners.forEach((listener) => listener())
+
+  let playing = false
+  let wind: Wind = 0
+  let muted = false
+  let volume = 1
+  let crossfadeGain = 1
+
+  const applyLevel = () => {
+    const level = muted ? 0 : volume * crossfadeGain
+    audio.setMasterVolume(level)
+    midiOutput.setMasterVolume(level)
+  }
+
+  const setPlaying = (value: boolean) => {
+    playing = value
+    wind = 0
+    motor.setWind(0)
+    motor.setPlaying(playing)
+    changed()
+  }
+  const setWind = (value: Wind) => {
+    wind = value
+    motor.setWind(wind)
+    changed()
+  }
+
+  const clearLoop = () => {
+    loop.clear()
+    audio.clearLoop()
+    midi.clearLoop()
+    changed()
+  }
+  const markLoopStart = () => {
+    clearLoop()
+    loop.markStart(spool.getTravel())
+    audio.markLoopStart()
+    midi.markLoopStart()
+    changed()
+  }
+  const markLoopEnd = () => {
+    if (!loop.isMarking()) return
+    if (!loop.markEnd(spool.getTravel())) {
+      clearLoop()
+      return
+    }
+    audio.markLoopEnd()
+    midi.markLoopEnd()
+    changed()
+  }
+
+  // The knob can't be jumped while held, so a spool dragged out of the loop wraps back in once let go.
+  const holdLoop = () => {
+    if (spool.isDragging()) return
+    const travel = spool.getTravel()
+    if (loop.isOutside(travel)) spool.jump(loop.wrap(travel) - travel)
+  }
+
+  return {
+    spool,
+    audio,
+    midi,
+    midiOutput,
+    onChange: (listener) => void listeners.push(listener),
+    tick(now, dt) {
+      spool.tick(now, dt)
+      motor.tick(now, dt)
+      holdLoop()
+      trackSpeed(now)
+      midi.tick(dt)
+    },
+
+    isPlaying: () => playing && wind === 0,
+    setPlaying,
+    togglePlaying: () => setPlaying(wind !== 0 || !playing),
+    getWind: () => wind,
+    setWind,
+    stepWind: (direction) => setWind(nextWind(wind, direction)),
+    reset() {
+      clearLoop()
+      spool.reset()
+      audio.reset()
+      midi.reset()
+    },
+
+    isMarkingLoop: () => loop.isMarking(),
+    hasLoop: () => loop.get() !== undefined,
+    markLoopStart,
+    markLoopEnd,
+    toggleLoop: () => (loop.isMarking() ? markLoopEnd() : markLoopStart()),
+    clearLoop,
+
+    isMuted: () => muted,
+    setMuted(value) {
+      muted = value
+      applyLevel()
+      changed()
+    },
+    setVolume(value) {
+      volume = value
+      applyLevel()
+    },
+    setCrossfadeGain(gain) {
+      crossfadeGain = gain
+      applyLevel()
+    },
+
+    setSpeed: motor.setSpeed,
+    setFlutter: motor.setFlutter,
+    setSmoothing(value) {
+      motor.setSmoothing(value)
+      spool.setSmoothing(value)
+    },
+    setBend: motor.setBend,
+  }
+}

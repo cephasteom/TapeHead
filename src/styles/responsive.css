@@ -1,0 +1,33 @@
+/* Narrow and short windows. Comes after the rules it overrides. */
+
+/* Too narrow for three columns: the intro and master controls take the full width above the two decks. */
+@media (max-width: 64rem) {
+  #app {
+    height: auto;
+    max-height: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+  }
+
+  #left,
+  #bottom-left {
+    grid-area: auto / 1 / auto / -1;
+  }
+
+  .deck {
+    grid-row: auto;
+  }
+
+  /* With no fixed page height there is no space left over to fill, so give the spool a square box. */
+  .spool-area {
+    flex: none;
+    aspect-ratio: 1;
+    max-height: 24rem;
+  }
+}
+
+@media (max-width: 768px) {
+  #app {
+    grid-template-columns: 1fr;
+  }
+}

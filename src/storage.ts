@@ -1,3 +1,5 @@
+import { deckFilePrefix } from './settings.ts'
+
 export type Slot = 'audio' | 'midi'
 
 export interface StoredFile {
@@ -36,29 +38,29 @@ async function run<T>(
   }
 }
 
-// Each deck's records carry its own key prefix ('' for the first, so files stored before there were
-// several decks stay with it).
-const keyOf = (prefix: string, slot: Slot, name: string) =>
-  `${prefix}${slot === 'midi' ? 'midi' : `audio:${name}`}`
+// Each deck's records carry its own key prefix (see deckFilePrefix), counted from 0.
+const keyOf = (deck: number, slot: Slot, name: string) =>
+  `${deckFilePrefix(deck)}${slot === 'midi' ? 'midi' : `audio:${name}`}`
 
-export async function loadFiles(prefix: string, slot: Slot): Promise<StoredFile[]> {
+export async function loadFiles(deck: number, slot: Slot): Promise<StoredFile[]> {
   if (slot === 'midi') {
-    const stored = await run<StoredFile | undefined>('readonly', (store) => store.get(keyOf(prefix, 'midi', '')))
+    const stored = await run<StoredFile | undefined>('readonly', (store) => store.get(keyOf(deck, 'midi', '')))
     return stored ? [stored] : []
   }
+  const prefix = keyOf(deck, 'audio', '')
   const files = await run<StoredFile[]>('readonly', (store) =>
-    store.getAll(IDBKeyRange.bound(`${prefix}audio:`, `${prefix}audio:\uffff`)),
+    store.getAll(IDBKeyRange.bound(prefix, `${prefix}\uffff`)),
   )
   // Keys sort by name, so reorder by upload time; the sort is stable, so older untimed files stay alphabetical.
   return files.sort((a, b) => (a.added ?? 0) - (b.added ?? 0))
 }
 
-export async function saveFile(prefix: string, slot: Slot, file: File): Promise<void> {
+export async function saveFile(deck: number, slot: Slot, file: File): Promise<void> {
   await run('readwrite', (store) =>
-    store.put({ name: file.name, blob: file, added: Date.now() }, keyOf(prefix, slot, file.name)),
+    store.put({ name: file.name, blob: file, added: Date.now() }, keyOf(deck, slot, file.name)),
   )
 }
 
-export async function deleteFile(prefix: string, slot: Slot, name: string): Promise<void> {
-  await run('readwrite', (store) => store.delete(keyOf(prefix, slot, name)))
+export async function deleteFile(deck: number, slot: Slot, name: string): Promise<void> {
+  await run('readwrite', (store) => store.delete(keyOf(deck, slot, name)))
 }

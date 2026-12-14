@@ -1,0 +1,94 @@
+/* Transport and loop buttons, on each deck and the master. */
+
+.deck-controls {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  width: 100%;
+  max-width: 24rem;
+  margin: 0 auto;
+}
+
+.transport {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.transport button {
+  flex: 1;
+  padding: 0.5rem 1rem;
+  border: 3px solid var(--color-nickel);
+  border-radius: 999px;
+  background: none;
+  color: var(--color-white);
+  font: inherit;
+  cursor: pointer;
+}
+
+.transport button:hover,
+.transport button:focus-visible {
+  border-color: var(--color-vite);
+  outline: none;
+}
+
+/* Transport icons sit centred at about the height of a line of text. */
+.transport button .icon {
+  display: block;
+  width: 1.25em;
+  height: 1.25em;
+  margin: 0 auto;
+  fill: currentColor;
+}
+
+/* Fast forward and rewind are outlined while winding, and filled at double speed. */
+.transport .rewind[aria-pressed='true'],
+.transport .fast-forward[aria-pressed='true'],
+#master-rewind[aria-pressed='true'],
+#master-fast-forward[aria-pressed='true'] {
+  border-color: var(--color-electric);
+}
+
+.transport .rewind[data-level='2'],
+.transport .fast-forward[data-level='2'],
+#master-rewind[data-level='2'],
+#master-fast-forward[data-level='2'] {
+  background: var(--color-electric);
+}
+
+/* Play takes the most room, as the button used most. */
+.transport .play,
+#master-play {
+  flex: 2;
+}
+
+/* Loop is lit while marking a loop, and outlined while one is set. */
+.transport .loop.set {
+  border-color: var(--color-electric);
+}
+
+.transport .loop[aria-pressed='true'] {
+  border-color: var(--color-electric);
+  background: var(--color-electric);
+}
+
+/* Mute is filled while muted. */
+.transport .mute[aria-pressed='true'] {
+  border-color: var(--color-electric);
+  background: var(--color-electric);
+}
+
+.transport button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.transport button:disabled:hover {
+  border-color: var(--color-nickel);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-electric);
+  outline-offset: 2px;
+}

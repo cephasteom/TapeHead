@@ -1,0 +1,71 @@
+/* Where the intro, master controls and decks sit, and the Routing dropdown grids. */
+
+/* The left sections get exact cells, so the decks (spanning both rows) fill the columns to their right. */
+#left {
+  grid-area: 1 / 1;
+  /* The intro gets whatever height the master controls and Routing leave, so it scrolls when short. */
+  overflow: auto;
+}
+
+#bottom-left {
+  grid-area: 2 / 1;
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+#bottom-left .transport {
+  margin-bottom: 0.5rem;
+}
+
+.deck {
+  grid-row: span 2;
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-height: 0;
+}
+
+.devices,
+.channels {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.channels {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Audio out takes a full row; MIDI in and its channel share the row below. */
+.devices {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* In Routing, the audio channel takes a full row; MIDI out and its channel share the row below. */
+#audio-device,
+.audio-out-channel {
+  grid-column: 1 / -1;
+}
+
+.devices {
+  margin-top: 1rem;
+}
+
+.control span {
+  font-size: 0.75rem;
+  color: var(--color-grey);
+}
+
+.devices .control span,
+.channels .control span {
+  text-align: center;
+}
+
+.devices select,
+.channels select {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
