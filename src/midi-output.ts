@@ -1,3 +1,5 @@
+import { savedSelect } from './saved-select.ts'
+
 export interface MidiOutput {
   // Starts a note on the currently selected device and channel; the returned function ends it
   // on that same device and channel, even if the selection has changed since.
@@ -8,20 +10,30 @@ export interface MidiOutput {
   setVolume(volume: number): void
 }
 
-// Renders the device and channel dropdowns into `container` and sends notes to the selection.
-export function setupMidiOutput(container: HTMLElement): MidiOutput {
-  container.innerHTML = `
+// Renders the device dropdown into `deviceContainer` and the channel dropdown into
+// `channelContainer`, and sends notes to the selection.
+export function setupMidiOutput(deviceContainer: HTMLElement, channelContainer: HTMLElement): MidiOutput {
+  deviceContainer.innerHTML = `
     <label class="control">
-      <select class="midi-device" aria-label="Device" disabled><option>No MIDI access</option></select>
+      <span>MIDI out</span>
+      <select class="midi-device" disabled><option>No MIDI access</option></select>
     </label>
+  `
+  channelContainer.innerHTML = `
     <label class="control">
-      <select class="midi-channel" aria-label="Channel">
+      <span>MIDI out channel</span>
+      <select class="midi-channel">
         ${Array.from({ length: 16 }, (_, i) => `<option value="${i}">${i + 1}</option>`).join('')}
       </select>
     </label>
   `
-  const deviceSelect = container.querySelector<HTMLSelectElement>('.midi-device')!
-  const channelSelect = container.querySelector<HTMLSelectElement>('.midi-channel')!
+  const deviceSelect = deviceContainer.querySelector<HTMLSelectElement>('.midi-device')!
+  const channelSelect = channelContainer.querySelector<HTMLSelectElement>('.midi-channel')!
+  const savedDevice = savedSelect(deviceSelect, 'midi-out-device')
+  const savedChannel = savedSelect(channelSelect, 'midi-out-channel')
+  savedChannel.restore()
+  channelSelect.addEventListener('change', savedChannel.save)
+  deviceSelect.addEventListener('change', savedDevice.save)
   let access: MIDIAccess | undefined
   let volume = 1
 
@@ -37,7 +49,7 @@ export function setupMidiOutput(container: HTMLElement): MidiOutput {
     }
     deviceSelect.disabled = deviceSelect.options.length === 0
     if (deviceSelect.disabled) deviceSelect.add(new Option('No MIDI devices'))
-    else if (access.outputs.has(previous)) deviceSelect.value = previous
+    else if (!savedDevice.restore() && access.outputs.has(previous)) deviceSelect.value = previous
   }
 
   if (!navigator.requestMIDIAccess) {

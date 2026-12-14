@@ -5,6 +5,16 @@ const CENTER = SIZE / 2
 const TRACK_RADIUS = 80
 const KNOB_RADIUS = 14
 const START_ANGLE = -Math.PI / 2
+// The tail behind a moving knob shows where it was this long ago, standing in for motion blur.
+const TAIL_SECONDS = 0.08
+// Longest the tail can get, in radians.
+const MAX_TAIL = Math.PI / 2
+// The tail is drawn as this many arc pieces, fading out toward its end.
+const TAIL_SEGMENTS = 12
+// Opacity of the tail piece next to the knob.
+const TAIL_OPACITY = 0.45
+// Time constant (seconds) for smoothing the knob's speed, so uneven pointer events don't make the tail flicker.
+const VELOCITY_SMOOTHING_SECONDS = 0.05
 
 export interface Crank {
   getAngle(): number
@@ -23,11 +33,15 @@ export function setupCrank(container: HTMLElement): Crank {
   container.innerHTML = `
     <svg id="crank" viewBox="0 0 ${SIZE} ${SIZE}" aria-label="Hand crank">
       <circle class="crank-track" cx="${CENTER}" cy="${CENTER}" r="${TRACK_RADIUS}" />
+      <g class="crank-tail" stroke-width="${2 * KNOB_RADIUS}">
+        ${Array.from({ length: TAIL_SEGMENTS }, (_, i) => `<path stroke-opacity="${(TAIL_OPACITY * (1 - i / TAIL_SEGMENTS)).toFixed(3)}" />`).join('')}
+      </g>
       <circle class="crank-knob" r="${KNOB_RADIUS}" />
     </svg>
   `
   const svg = container.querySelector<SVGSVGElement>('#crank')!
   const knob = svg.querySelector<SVGCircleElement>('.crank-knob')!
+  const tail = Array.from(svg.querySelectorAll<SVGPathElement>('.crank-tail path'))
 
   let angle = START_ANGLE
   let resets = 0
@@ -37,12 +51,36 @@ export function setupCrank(container: HTMLElement): Crank {
   // Where the pointer is, while the knob is still catching up to it.
   let target: number | undefined
   let lastFrame = performance.now()
+  // Smoothed angular velocity (radians per second), which sets the tail's length and direction.
+  let velocity = 0
+  let lastFrameAngle = angle
+
+  const point = (radians: number) =>
+    `${(CENTER + TRACK_RADIUS * Math.cos(radians)).toFixed(2)} ${(CENTER + TRACK_RADIUS * Math.sin(radians)).toFixed(2)}`
+
+  // Lays the tail along the track behind the knob, ending under it, so the two always move together.
+  const drawTail = () => {
+    const length = Math.max(-MAX_TAIL, Math.min(MAX_TAIL, velocity * TAIL_SECONDS))
+    if (Math.abs(length) < 0.01) {
+      for (const piece of tail) piece.removeAttribute('d')
+      return
+    }
+    const step = length / TAIL_SEGMENTS
+    // Increasing angle runs clockwise on screen, which is SVG's sweep flag 1.
+    const sweep = step > 0 ? 1 : 0
+    tail.forEach((piece, i) => {
+      const from = angle - step * (i + 1)
+      const to = angle - step * i
+      piece.setAttribute('d', `M ${point(from)} A ${TRACK_RADIUS} ${TRACK_RADIUS} 0 0 ${sweep} ${point(to)}`)
+    })
+  }
 
   const setAngle = (radians: number, time = performance.now()) => {
     angle = radians
     updatedAt = time
     knob.setAttribute('cx', String(CENTER + TRACK_RADIUS * Math.cos(radians)))
     knob.setAttribute('cy', String(CENTER + TRACK_RADIUS * Math.sin(radians)))
+    drawTail()
   }
 
   const moveTo = (event: PointerEvent) => {
@@ -73,6 +111,15 @@ export function setupCrank(container: HTMLElement): Crank {
         setAngle(next, now)
       }
     }
+    if (dt > 0) {
+      // Dragging wraps the angle at ±π, so take the shortest way round.
+      const delta = angle - lastFrameAngle
+      const moved = delta - 2 * Math.PI * Math.round(delta / (2 * Math.PI))
+      velocity += (moved / dt - velocity) * (1 - Math.exp(-dt / VELOCITY_SMOOTHING_SECONDS))
+      if (Math.abs(velocity) < 0.01) velocity = 0
+      lastFrameAngle = angle
+      drawTail()
+    }
     requestAnimationFrame(chase)
   }
   requestAnimationFrame(chase)
@@ -100,6 +147,8 @@ export function setupCrank(container: HTMLElement): Crank {
     reset() {
       target = undefined
       resets++
+      velocity = 0
+      lastFrameAngle = START_ANGLE
       setAngle(START_ANGLE)
     },
     getResets: () => resets,

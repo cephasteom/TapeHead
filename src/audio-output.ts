@@ -1,23 +1,54 @@
 import type { AudioPlayer } from './audio.ts'
+import { savedSelect } from './saved-select.ts'
 
-// Renders the audio device and channel dropdowns into `container` and applies them to `audio`.
-export function setupAudioOutput(container: HTMLElement, audio: AudioPlayer) {
-  container.innerHTML = `
+// Renders the audio device dropdown into `deviceContainer` and the channel dropdown into
+// `channelContainer`, and applies them to `audio`.
+export function setupAudioOutput(deviceContainer: HTMLElement, channelContainer: HTMLElement, audio: AudioPlayer) {
+  deviceContainer.innerHTML = `
     <label class="control">
-      <select class="audio-device" aria-label="Device"><option value="">Default</option></select>
-    </label>
-    <label class="control">
-      <select class="audio-channel" aria-label="Channel"><option value="">Stereo</option></select>
+      <span>Audio out</span>
+      <select class="audio-device"><option value="">Default</option></select>
     </label>
   `
-  const deviceSelect = container.querySelector<HTMLSelectElement>('.audio-device')!
-  const channelSelect = container.querySelector<HTMLSelectElement>('.audio-channel')!
+  channelContainer.innerHTML = `
+    <label class="control">
+      <span>Audio channel</span>
+      <select class="audio-channel"><option value="">Stereo</option></select>
+    </label>
+  `
+  const deviceSelect = deviceContainer.querySelector<HTMLSelectElement>('.audio-device')!
+  const channelSelect = channelContainer.querySelector<HTMLSelectElement>('.audio-channel')!
 
+  const savedDevice = savedSelect(deviceSelect, 'audio-device')
+  const savedChannel = savedSelect(channelSelect, 'audio-channel')
+  // The device the audio is actually playing through, once it has been set.
+  let applied: string | undefined
+
+  const applyChannel = () =>
+    audio.setChannel(channelSelect.value === '' ? undefined : Number(channelSelect.value))
+
+  // The channel choices depend on the device, so rebuild them and pick the saved one if it still fits.
   const refreshChannels = (count: number) => {
     channelSelect.replaceChildren(new Option('Stereo', ''))
     for (let i = 0; i < count && count > 2; i++) channelSelect.add(new Option(`${i + 1}`, `${i}`))
     channelSelect.disabled = count <= 2
-    audio.setChannel(undefined)
+    savedChannel.restore()
+    applyChannel()
+  }
+
+  // Switches to the selected device. `quiet` skips the alert for switches the user didn't ask for.
+  const applyDevice = (quiet: boolean) => {
+    const deviceId = deviceSelect.value
+    applied = deviceId
+    return audio
+      .setDevice(deviceId)
+      .then(refreshChannels)
+      .catch(() => {
+        if (!quiet) alert('Could not switch to that audio device.')
+        deviceSelect.value = ''
+        if (!quiet) savedDevice.save()
+        if (deviceId !== '') void applyDevice(true)
+      })
   }
 
   const refreshDevices = async () => {
@@ -29,7 +60,8 @@ export function setupAudioOutput(container: HTMLElement, audio: AudioPlayer) {
     devices.forEach((device, i) =>
       deviceSelect.add(new Option(device.label || `Output ${i + 1}`, device.deviceId)),
     )
-    deviceSelect.value = devices.some((d) => d.deviceId === previous) ? previous : ''
+    if (!savedDevice.restore()) deviceSelect.value = devices.some((d) => d.deviceId === previous) ? previous : ''
+    if (deviceSelect.value !== applied) await applyDevice(true)
   }
 
   if (!navigator.mediaDevices?.enumerateDevices || !('setSinkId' in AudioContext.prototype)) {
@@ -40,18 +72,13 @@ export function setupAudioOutput(container: HTMLElement, audio: AudioPlayer) {
   }
 
   deviceSelect.addEventListener('change', () => {
-    audio
-      .setDevice(deviceSelect.value)
-      .then(refreshChannels)
-      .catch(() => {
-        alert('Could not switch to that audio device.')
-        deviceSelect.value = ''
-      })
+    savedDevice.save()
+    void applyDevice(false)
   })
-  channelSelect.addEventListener('change', () =>
-    audio.setChannel(channelSelect.value === '' ? undefined : Number(channelSelect.value)),
-  )
+  channelSelect.addEventListener('change', () => {
+    savedChannel.save()
+    applyChannel()
+  })
   navigator.mediaDevices.addEventListener('devicechange', () => void refreshDevices())
   void refreshDevices()
-  audio.setDevice('').then(refreshChannels, () => {})
 }

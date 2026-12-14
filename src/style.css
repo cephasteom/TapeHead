@@ -125,12 +125,29 @@ h1 {
   padding-bottom: 2rem;
 }
 
-.slot-col {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
+.devices,
+.channels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.devices {
+  margin-top: 1rem;
+}
+
+.devices .control span,
+.channels .control span {
+  font-size: 0.75rem;
+  color: var(--color-grey);
+  text-align: center;
+}
+
+.devices select,
+.channels select {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .slot {
@@ -223,6 +240,12 @@ h1 {
   fill: none;
   stroke: var(--color-nickel);
   stroke-width: 6;
+}
+
+.crank-tail path {
+  fill: none;
+  stroke: var(--color-white);
+  pointer-events: none;
 }
 
 .crank-knob {
@@ -348,15 +371,9 @@ input[type='range']:active {
   cursor: grabbing;
 }
 
-.output {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
 select {
   width: 100%;
-  padding: 0.5rem 2rem 0.5rem 1rem;
+  padding: 0.5rem 2rem 0.5rem 1.25rem;
   border: 3px solid var(--color-nickel);
   border-radius: 999px;
   background: no-repeat right 1rem center / 0.75rem

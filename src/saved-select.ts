@@ -1,0 +1,24 @@
+export interface SavedSelect {
+  // Stores the select's current value for next time.
+  save(): void
+  // Selects the stored value if it is among the current options, and says whether it did.
+  // The stored value is kept even when it is missing, so an unplugged device is picked again once it is back.
+  restore(): boolean
+}
+
+// Remembers a select's value across visits under `key`, for options that may only appear later
+// (such as devices that are listed asynchronously).
+export function savedSelect(select: HTMLSelectElement, key: string): SavedSelect {
+  const storageKey = `select:${key}`
+  return {
+    save() {
+      localStorage.setItem(storageKey, select.value)
+    },
+    restore() {
+      const saved = localStorage.getItem(storageKey)
+      if (saved === null || !Array.from(select.options).some((option) => option.value === saved)) return false
+      select.value = saved
+      return true
+    },
+  }
+}
