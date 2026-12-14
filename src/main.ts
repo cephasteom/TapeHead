@@ -2,7 +2,7 @@ import './style.css'
 import { setupAudioOutput } from './audio-output.ts'
 import { FADERS, setupDeck } from './deck.ts'
 import { makeValueEditable } from './editable-value.ts'
-import { icon, showPlayIcon, showWindButton } from './icons.ts'
+import { icon, showMuteButton, showPlayIcon, showWindButton } from './icons.ts'
 import { setupMidiInput } from './midi-input.ts'
 import { nextWind, type Wind } from './motor.ts'
 import { saveFile } from './storage.ts'
@@ -16,15 +16,16 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <p>Play MIDI or audio on tape; wind by hand or by motor. Drag and drop MIDI, WAV and MP3 files into the files section below each reel.</p>
 </section>
 <section id="bottom-left" class="panel">
-  <div class="transport loop-controls">
-    <button id="master-loop" class="loop" type="button" aria-pressed="false" title="Loop every reel">Loop</button>
-    <button id="master-clear-loop" type="button" title="Clear every loop" disabled>Clear</button>
-  </div>
   <div class="transport">
     <button id="master-to-start" type="button" aria-label="Back to start" title="Back to start">${icon('to-start')}</button>
     <button id="master-rewind" type="button" aria-label="Rewind" title="Rewind" aria-pressed="false">${icon('rewind')}</button>
     <button id="master-play" type="button" aria-label="Play" title="Play">${icon('play')}</button>
     <button id="master-fast-forward" type="button" aria-label="Fast forward" title="Fast forward" aria-pressed="false">${icon('fast-forward')}</button>
+    <button id="master-mute" class="mute" type="button" aria-label="Mute" title="Mute every reel" aria-pressed="false">${icon('sound')}</button>
+  </div>
+  <div class="transport loop-controls">
+    <button id="master-loop" class="loop" type="button" aria-pressed="false" title="Loop every reel">Loop</button>
+    <button id="master-clear-loop" type="button" title="Clear every loop" disabled>Clear</button>
   </div>
   <label class="control">
     <span>Crossfade <output id="crossfade-value">0.00</output></span>
@@ -42,10 +43,10 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 ${Array.from({ length: DECK_COUNT }, () => '<section class="panel deck"></section>').join('')}
 `
 
-// Remember whether the device settings are expanded; they start open.
+// Remember whether the device settings are expanded; they start collapsed.
 function rememberOpen(id: string, key: string) {
   const details = document.querySelector<HTMLDetailsElement>(`#${id}`)!
-  details.open = localStorage.getItem(key) !== '0'
+  details.open = localStorage.getItem(key) === '1'
   details.addEventListener('toggle', () => localStorage.setItem(key, details.open ? '1' : '0'))
 }
 rememberOpen('device-settings', 'device-settings:open')
@@ -65,28 +66,34 @@ const midiInput = setupMidiInput(el('midi-in-device'), el('midi-in-channel'))
 document.addEventListener('dragover', (e) => e.preventDefault())
 document.addEventListener('drop', (e) => e.preventDefault())
 
-// No '#' in the name: Vite's dev server fails to match it and falls back to index.html.
-const DEFAULT_AUDIO = 'piano-f-sharp-minor.wav'
-const SEEDED_KEY = 'seeded:default-audio:v2'
+// No '#' in the names: Vite's dev server fails to match it and falls back to index.html.
+// Each bundled sample is stored in its deck on the first visit; `prefix` is that deck's storage prefix.
+const DEFAULT_AUDIO = [
+  { prefix: '', name: 'piano-f-sharp-minor.wav', seededKey: 'seeded:default-audio:v2' },
+  { prefix: 'deck2:', name: 'air.wav', seededKey: 'seeded:default-audio:deck2:air' },
+]
 
-// On the very first visit, store the bundled sample as an audio file in the first deck. The flag is set
-// once it is saved, so a user who clears it never gets it back.
-async function seedDefaultAudio() {
-  if (localStorage.getItem(SEEDED_KEY) !== null) return
+// On the very first visit, store a bundled sample as an audio file in its deck. The flag is set once it
+// is saved, so a user who clears it never gets it back.
+async function seedDefaultAudio({ prefix, name, seededKey }: (typeof DEFAULT_AUDIO)[number]) {
+  if (localStorage.getItem(seededKey) !== null) return
   try {
-    const response = await fetch(`${import.meta.env.BASE_URL}audio/${encodeURIComponent(DEFAULT_AUDIO)}`)
+    const response = await fetch(`${import.meta.env.BASE_URL}audio/${encodeURIComponent(name)}`)
     // A missing file can come back as the HTML fallback page with a 200, so check it really is audio.
     if (!response.ok || !response.headers.get('content-type')?.startsWith('audio/')) return
     const blob = await response.blob()
-    await saveFile('', 'audio', new File([blob], DEFAULT_AUDIO, { type: blob.type }))
-    localStorage.setItem(SEEDED_KEY, '1')
+    await saveFile(prefix, 'audio', new File([blob], name, { type: blob.type }))
+    localStorage.setItem(seededKey, '1')
   } catch {
     // Leave the flag unset so the next load tries again.
   }
 }
 
-void seedDefaultAudio().then(() => decks[0].restore())
-for (const deck of decks.slice(1)) void deck.restore()
+// DEFAULT_AUDIO[i] belongs to decks[i]; each deck restores its files once its sample is stored.
+decks.forEach((deck, i) => {
+  const seed = DEFAULT_AUDIO[i]
+  void (seed ? seedDefaultAudio(seed) : Promise.resolve()).then(() => deck.restore())
+})
 
 // Space and the master Play button play every deck, or pause them all if any is playing.
 function togglePlayingAll() {
@@ -125,6 +132,8 @@ masterClearLoop.addEventListener('click', () => {
 const masterPlay = el('master-play')
 const masterRewind = el('master-rewind')
 const masterForward = el('master-fast-forward')
+const masterMute = el('master-mute')
+const allMuted = () => decks.every((deck) => deck.isMuted())
 // The master Play reads Pause while any deck is playing, since pressing it would pause them all; the
 // wind buttons are lit while every deck winds their way at the same speed.
 function updateMasterTransport() {
@@ -134,10 +143,17 @@ function updateMasterTransport() {
   masterLoop.setAttribute('aria-pressed', String(markingAll()))
   masterLoop.classList.toggle('set', decks.every((deck) => deck.hasLoop()))
   masterClearLoop.disabled = !decks.some((deck) => deck.isMarkingLoop() || deck.hasLoop())
+  showMuteButton(masterMute, allMuted())
+  masterMute.title = allMuted() ? 'Unmute every reel' : 'Mute every reel'
 }
 masterPlay.addEventListener('click', togglePlayingAll)
 masterRewind.addEventListener('click', () => stepWindingAll(-1))
 masterForward.addEventListener('click', () => stepWindingAll(1))
+// The master Mute silences every deck, or unmutes them all once every one is muted.
+masterMute.addEventListener('click', () => {
+  const muting = !allMuted()
+  for (const deck of decks) deck.setMuted(muting)
+})
 el('master-to-start').addEventListener('click', () => {
   for (const deck of decks) deck.reset()
 })
@@ -164,12 +180,18 @@ crossfade.addEventListener('dblclick', () => {
 makeValueEditable(crossfade, crossfadeValue, updateCrossfade)
 updateCrossfade()
 
-// MIDI mapping, in blocks of CONTROLLERS_PER_DECK controllers per deck (deck 1 from CC0, deck 2 from CC8):
-// the first at 0 pauses and above 0 plays; the second above 0 goes back to the start (0, e.g. a button
-// release, is ignored); the next four drive the Speed, Flutter, Smooth and Volume faders; the last two
-// rewind and fast forward while above 0, like a held button: at single speed up to 63, double from 64 (a
-// button sending 127 winds at double speed).
-const CONTROLLERS_PER_DECK = 8
+// MIDI mapping: controllers drive the sliders only. CC0 is the crossfader, CC4-7 reel 1's Speed, Flutter,
+// Smooth and Volume, CC8-11 reel 2's. Transport and loop commands are on the computer keyboard (below).
+const CROSSFADE_CONTROLLER = 0
+const FIRST_FADER_CONTROLLER = 4
+
+// The crossfader snaps to the centre within about a MIDI step of it, as 128 steps have no exact middle.
+function setCrossfadeFromMidi(value: number) {
+  const mapped = (value / 127) * 2 - 1
+  crossfade.value = String(Math.abs(mapped) < 0.02 ? 0 : mapped)
+  updateCrossfade()
+}
+
 midiInput.onMessage((data) => {
   if (data.length < 3) return
   // Pitch bend down adds friction to every spool (full bend holds them still); bend up speeds them slightly.
@@ -179,19 +201,16 @@ midiInput.onMessage((data) => {
     for (const deck of decks) deck.setBend(bend / (bend < 0 ? 8192 : 8191))
     return
   }
-  if ((data[0] & 0xf0) !== 0xb0) return
-  const [, controller, value] = data
-  const deck = decks[Math.floor(controller / CONTROLLERS_PER_DECK)]
-  if (!deck) return
-  const offset = controller % CONTROLLERS_PER_DECK
-  if (offset === 0) deck.setPlaying(value > 0)
-  else if (offset === 1 && value > 0) deck.reset()
-  else if (offset >= 2 && offset < 2 + FADERS.length) deck.setFader(FADERS[offset - 2], value)
-  else if (offset === 6 || offset === 7) {
-    const direction = offset === 6 ? -1 : 1
-    if (value > 0) deck.setWind((direction * (value >= 64 ? 2 : 1)) as Wind)
-    else if (Math.sign(deck.getWind()) === direction) deck.setWind(0)
+  const [status, number, value] = data
+  if ((status & 0xf0) !== 0xb0) return
+  if (number === CROSSFADE_CONTROLLER) {
+    setCrossfadeFromMidi(value)
+    return
   }
+  const offset = number - FIRST_FADER_CONTROLLER
+  if (offset < 0) return
+  const deck = decks[Math.floor(offset / FADERS.length)]
+  if (deck) deck.setFader(FADERS[offset % FADERS.length], value)
 })
 
 // Escape lets go of focus and collapses every expandable area. An in-place value edit handles its own
@@ -209,4 +228,35 @@ document.addEventListener('keydown', (event) => {
   if (event.target instanceof HTMLButtonElement) return
   event.preventDefault()
   togglePlayingAll()
+})
+
+// Keyboard mapping, by physical key so it holds on any layout. Each reel has a hand: the top row mirrors
+// its transport buttons left to right, the home row below mirrors its Loop and Clear. Shift with any of
+// them acts on every reel, as the master buttons do. A key presses the on-screen button, so it behaves
+// exactly like a click (and a disabled Clear ignores it).
+const COMMAND_KEYS: [command: string, reel1: string, reel2: string][] = [
+  ['to-start', 'KeyQ', 'KeyY'],
+  ['rewind', 'KeyW', 'KeyU'],
+  ['play', 'KeyE', 'KeyI'],
+  ['fast-forward', 'KeyR', 'KeyO'],
+  ['mute', 'KeyT', 'KeyP'],
+  ['loop', 'KeyA', 'KeyH'],
+  ['clear-loop', 'KeyS', 'KeyJ'],
+]
+const deckContainers = Array.from(document.querySelectorAll<HTMLElement>('.deck'))
+const keyCommands = new Map<string, { command: string; reel: number }>()
+for (const [command, ...codes] of COMMAND_KEYS) codes.forEach((code, reel) => keyCommands.set(code, { command, reel }))
+
+document.addEventListener('keydown', (event) => {
+  if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
+  const target = event.target
+  if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement) return
+  if (target instanceof HTMLElement && target.isContentEditable) return
+  const mapped = keyCommands.get(event.code)
+  if (!mapped) return
+  event.preventDefault()
+  const button = event.shiftKey
+    ? el(`master-${mapped.command}`)
+    : deckContainers[mapped.reel].querySelector<HTMLElement>(`.${mapped.command}`)
+  button?.click()
 })

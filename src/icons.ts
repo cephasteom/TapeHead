@@ -6,6 +6,8 @@ const PATHS = {
   rewind: 'M12 6v12L3 12zM21 6v12l-9-6z',
   'fast-forward': 'M3 6v12l9-6zM12 6v12l9-6z',
   'to-start': 'M5 5h3v14H5zM20 5v14L9 12z',
+  sound: 'M3 9h4l5-4v14l-5-4H3zM15 8.5a5 5 0 0 1 0 7l-1-1a3.6 3.6 0 0 0 0-5z',
+  muted: 'M3 9h4l5-4v14l-5-4H3zM14.5 9.9l1.4-1.4 5.6 5.6-1.4 1.4zM20.1 8.5l1.4 1.4-5.6 5.6-1.4-1.4z',
 } as const
 
 export type IconName = keyof typeof PATHS
@@ -26,4 +28,11 @@ export function showPlayIcon(button: HTMLElement, playing: boolean) {
   button.innerHTML = icon(playing ? 'pause' : 'play')
   button.setAttribute('aria-label', label)
   button.title = label
+}
+
+// Shows a mute button as pressed (speaker crossed out) or not, with a label to match.
+export function showMuteButton(button: HTMLElement, muted: boolean) {
+  button.innerHTML = icon(muted ? 'muted' : 'sound')
+  button.setAttribute('aria-pressed', String(muted))
+  button.title = muted ? 'Unmute' : 'Mute'
 }

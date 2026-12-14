@@ -350,6 +350,12 @@ h1 {
   background: var(--color-electric);
 }
 
+/* Mute is filled while muted. */
+.transport .mute[aria-pressed='true'] {
+  border-color: var(--color-electric);
+  background: var(--color-electric);
+}
+
 .transport button:disabled {
   opacity: 0.4;
   cursor: default;

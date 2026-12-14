@@ -1,7 +1,7 @@
 import { setupAudio, type AudioPlayer } from './audio.ts'
 import { setupSpool } from './spool.ts'
 import { makeValueEditable } from './editable-value.ts'
-import { icon, showPlayIcon, showWindButton } from './icons.ts'
+import { icon, showMuteButton, showPlayIcon, showWindButton } from './icons.ts'
 import { setupMidi } from './midi.ts'
 import { setupMidiOutput } from './midi-output.ts'
 import { BASE_REVOLUTIONS_PER_SECOND, nextWind, setupMotor, type Wind } from './motor.ts'
@@ -71,6 +71,9 @@ export interface Deck {
   closePanels(): void
   // Scales this deck's level on top of its Volume fader; the master crossfader sets it.
   setCrossfadeGain(gain: number): void
+  isMuted(): boolean
+  // Silences the deck without touching its Volume fader.
+  setMuted(muted: boolean): void
 }
 
 // One spool with its own motor, files, controls and routing, rendered into `container`.
@@ -85,15 +88,16 @@ export function setupDeck(container: HTMLElement, index: number, onTransportChan
   container.innerHTML = `
 <div class="spool-area"></div>
 <div class="deck-controls">
-  <div class="transport loop-controls">
-    <button class="loop" type="button" aria-pressed="false">Loop</button>
-    <button class="clear-loop" type="button" disabled>Clear</button>
-  </div>
   <div class="transport">
     <button class="to-start" type="button" aria-label="Back to start" title="Back to start">${icon('to-start')}</button>
     <button class="rewind" type="button" aria-label="Rewind" title="Rewind" aria-pressed="false">${icon('rewind')}</button>
     <button class="play" type="button" aria-label="Play" title="Play">${icon('play')}</button>
     <button class="fast-forward" type="button" aria-label="Fast forward" title="Fast forward" aria-pressed="false">${icon('fast-forward')}</button>
+    <button class="mute" type="button" aria-label="Mute" title="Mute" aria-pressed="false">${icon('sound')}</button>
+  </div>
+  <div class="transport loop-controls">
+    <button class="loop" type="button" aria-pressed="false">Loop</button>
+    <button class="clear-loop" type="button" disabled>Clear</button>
   </div>
   <div class="toggles">
     <button type="button" class="toggle" aria-controls="${id}-files-panel">Files</button>
@@ -410,10 +414,20 @@ export function setupDeck(container: HTMLElement, index: number, onTransportChan
   })
   let volume = 1
   let crossfadeGain = 1
+  let muted = false
   const applyVolume = () => {
-    audio.setMasterVolume(volume * crossfadeGain)
-    midiOutput.setMasterVolume(volume * crossfadeGain)
+    const level = muted ? 0 : volume * crossfadeGain
+    audio.setMasterVolume(level)
+    midiOutput.setMasterVolume(level)
   }
+  const muteButton = el<HTMLButtonElement>('.mute')
+  const setMuted = (value: boolean) => {
+    muted = value
+    showMuteButton(muteButton, muted)
+    applyVolume()
+    onTransportChange()
+  }
+  muteButton.addEventListener('click', () => setMuted(!muted))
   bindSlider('volume', (value) => {
     volume = value
     applyVolume()
@@ -446,6 +460,8 @@ export function setupDeck(container: HTMLElement, index: number, onTransportChan
       crossfadeGain = gain
       applyVolume()
     },
+    isMuted: () => muted,
+    setMuted,
     async restore() {
       for (const slot of SLOTS) {
         for (const file of await loadFiles(prefix, slot)) addToPlayer(slot, file)
