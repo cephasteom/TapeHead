@@ -1,5 +1,5 @@
-import type { Crank } from './crank.ts'
-import { trackCrankSpeed } from './speed.ts'
+import type { Spool } from './spool.ts'
+import { trackSpoolSpeed } from './speed.ts'
 
 // Time constant (seconds) of the playback-rate smoothing done per sample in the worklet.
 const RATE_SMOOTHING_SECONDS = 0.08
@@ -91,8 +91,8 @@ export interface AudioPlayer {
   setMasterVolume(volume: number): void
 }
 
-// Plays the audio at whatever speed the crank is turning, whether by hand or by the motor.
-export function setupAudio(crank: Crank): AudioPlayer {
+// Plays the audio at whatever speed the spool is turning, whether by hand or by the motor.
+export function setupAudio(spool: Spool): AudioPlayer {
   let context: AudioContext | undefined
   let node: AudioWorkletNode | undefined
   let ready: Promise<void> | undefined
@@ -142,7 +142,7 @@ export function setupAudio(crank: Crank): AudioPlayer {
       route()
     })())
 
-  trackCrankSpeed(crank, (rate) => node?.port.postMessage({ rate }))
+  trackSpoolSpeed(spool, (rate) => node?.port.postMessage({ rate }))
 
   return {
     reset: () => node?.port.postMessage({ seek: 0 }),

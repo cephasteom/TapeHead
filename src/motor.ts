@@ -1,4 +1,4 @@
-import type { Crank } from './crank.ts'
+import type { Spool } from './spool.ts'
 import { smoothingFactor } from './smoothing.ts'
 
 // Revolutions per second at speed 1.
@@ -27,13 +27,13 @@ export interface Motor {
   setSpeed(speed: number): void
   setFlutter(flutter: number): void
   setSmoothing(smoothing: number): void
-  // Briefly brakes or pushes the crank while the motor turns it, from -1 (friction that holds it still)
+  // Briefly brakes or pushes the spool while the motor turns it, from -1 (friction that holds it still)
   // through 0 (none) to 1 (a slight push, MAX_BEND_BOOST faster). Applied and lifted at once, unlike
   // speed, so it suits brief changes such as a pitch bend.
   setBend(bend: number): void
 }
 
-export function setupMotor(crank: Crank): Motor {
+export function setupMotor(spool: Spool): Motor {
   let playing = false
   // Current speed: eases up from 0 on play and back down to 0 on stop.
   let speed = 0
@@ -62,10 +62,10 @@ export function setupMotor(crank: Crank): Motor {
     }
     const rate = MIN_WOBBLE_RATE + (MAX_WOBBLE_RATE - MIN_WOBBLE_RATE) * flutter
     wobblePhase += dt * rate
-    if (!crank.isDragging()) {
+    if (!spool.isDragging()) {
       const wobbleFactor = WOBBLE_ENABLED ? 1 + flutter * MAX_WOBBLE * wobble(wobblePhase) : 1
       const radiansPerSecond = BASE_REVOLUTIONS_PER_SECOND * 2 * Math.PI * speed * wobbleFactor * (1 + bend * (bend > 0 ? MAX_BEND_BOOST : 1))
-      crank.setAngle(crank.getAngle() + radiansPerSecond * dt, now)
+      spool.setAngle(spool.getAngle() + radiansPerSecond * dt, now)
     }
     requestAnimationFrame(frame)
   }

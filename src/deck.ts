@@ -1,5 +1,5 @@
 import { setupAudio, type AudioPlayer } from './audio.ts'
-import { setupCrank } from './crank.ts'
+import { setupSpool } from './spool.ts'
 import { makeValueEditable } from './editable-value.ts'
 import { setupMidi } from './midi.ts'
 import { setupMidiOutput } from './midi-output.ts'
@@ -41,7 +41,7 @@ export interface Deck {
   audioChannelContainer: HTMLElement
   isPlaying(): boolean
   setPlaying(playing: boolean): void
-  // Sends the crank and every file back to the start.
+  // Sends the spool and every file back to the start.
   reset(): void
   setBend(bend: number): void
   // Moves a Controls fader to a MIDI controller value, 0-127 spread across its range.
@@ -50,7 +50,7 @@ export interface Deck {
   restore(): Promise<void>
 }
 
-// One crank with its own motor, files, controls and routing, rendered into `container`.
+// One spool with its own motor, files, controls and routing, rendered into `container`.
 // `index` (0-based) keeps its elements, saved settings and stored files apart from the other decks';
 // the first deck uses the keys there were before there were several, so nothing saved is lost.
 export function setupDeck(container: HTMLElement, index: number): Deck {
@@ -59,7 +59,7 @@ export function setupDeck(container: HTMLElement, index: number): Deck {
   const prefix = index === 0 ? '' : `${id}:`
 
   container.innerHTML = `
-<div class="crank-area"></div>
+<div class="spool-area"></div>
 <div class="deck-controls">
   <div class="transport">
     <button class="play" type="button">Play</button>
@@ -132,11 +132,11 @@ export function setupDeck(container: HTMLElement, index: number): Deck {
   }
   showPanel(localStorage.getItem(openPanelKey) ?? 'files-panel')
 
-  const crank = setupCrank(el('.crank-area'))
-  const motor = setupMotor(crank)
-  const audio = setupAudio(crank)
+  const spool = setupSpool(el('.spool-area'))
+  const motor = setupMotor(spool)
+  const audio = setupAudio(spool)
   const midiOutput = setupMidiOutput(el('.midi-out-device'), el('.midi-out-channel'), suffix)
-  const midi = setupMidi(crank, midiOutput)
+  const midi = setupMidi(spool, midiOutput)
 
   // Files currently stored in each slot, kept in step by refresh.
   const stored: Record<Slot, StoredFile[]> = { audio: [], midi: [] }
@@ -259,7 +259,7 @@ export function setupDeck(container: HTMLElement, index: number): Deck {
   }
   playButton.addEventListener('click', () => setPlaying(!playing))
   const reset = () => {
-    crank.reset()
+    spool.reset()
     audio.reset()
     midi.reset()
   }
@@ -289,7 +289,7 @@ export function setupDeck(container: HTMLElement, index: number): Deck {
   bindSlider('flutter', motor.setFlutter)
   bindSlider('smoothing', (value) => {
     motor.setSmoothing(value)
-    crank.setSmoothing(value)
+    spool.setSmoothing(value)
   })
   bindSlider('volume', (value) => {
     audio.setMasterVolume(value)

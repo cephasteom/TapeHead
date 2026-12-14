@@ -16,7 +16,7 @@ const TAIL_OPACITY = 0.45
 // Time constant (seconds) for smoothing the knob's speed, so uneven pointer events don't make the tail flicker.
 const VELOCITY_SMOOTHING_SECONDS = 0.05
 
-export interface Crank {
+export interface Spool {
   getAngle(): number
   // `time` is the moment the angle applies to (performance.now() timebase).
   setAngle(radians: number, time?: number): void
@@ -29,19 +29,19 @@ export interface Crank {
   isDragging(): boolean
 }
 
-export function setupCrank(container: HTMLElement): Crank {
+export function setupSpool(container: HTMLElement): Spool {
   container.innerHTML = `
-    <svg class="crank" viewBox="0 0 ${SIZE} ${SIZE}" aria-label="Hand crank">
-      <circle class="crank-track" cx="${CENTER}" cy="${CENTER}" r="${TRACK_RADIUS}" />
-      <g class="crank-tail" stroke-width="${2 * KNOB_RADIUS}">
+    <svg class="spool" viewBox="0 0 ${SIZE} ${SIZE}" aria-label="Tape spool">
+      <circle class="spool-track" cx="${CENTER}" cy="${CENTER}" r="${TRACK_RADIUS}" />
+      <g class="spool-tail" stroke-width="${2 * KNOB_RADIUS}">
         ${Array.from({ length: TAIL_SEGMENTS }, (_, i) => `<path stroke-opacity="${(TAIL_OPACITY * (1 - i / TAIL_SEGMENTS)).toFixed(3)}" />`).join('')}
       </g>
-      <circle class="crank-knob" r="${KNOB_RADIUS}" />
+      <circle class="spool-knob" r="${KNOB_RADIUS}" />
     </svg>
   `
-  const svg = container.querySelector<SVGSVGElement>('.crank')!
-  const knob = svg.querySelector<SVGCircleElement>('.crank-knob')!
-  const tail = Array.from(svg.querySelectorAll<SVGPathElement>('.crank-tail path'))
+  const svg = container.querySelector<SVGSVGElement>('.spool')!
+  const knob = svg.querySelector<SVGCircleElement>('.spool-knob')!
+  const tail = Array.from(svg.querySelectorAll<SVGPathElement>('.spool-tail path'))
 
   let angle = START_ANGLE
   let resets = 0

@@ -1,7 +1,7 @@
-import type { Crank } from './crank.ts'
+import type { Spool } from './spool.ts'
 import type { MidiOutput } from './midi-output.ts'
 import { parseMidi, type MidiSong, type Note } from './midi-file.ts'
-import { trackCrankSpeed } from './speed.ts'
+import { trackSpoolSpeed } from './speed.ts'
 
 // Where a controller sits before the file first sets it. Only the pedals have a natural resting
 // value; for the rest, nothing is sent until the file says something.
@@ -20,10 +20,10 @@ interface Voice {
   remaining: number
 }
 
-// Scrubs through the notes at whatever speed the crank is turning, sending them to the MIDI
+// Scrubs through the notes at whatever speed the spool is turning, sending them to the MIDI
 // output. Notes start when the playhead passes them, in either direction. Pitch is fixed; a note lasts as long as the playhead takes
 // to cover its length, so faster turning means shorter notes.
-export function setupMidi(crank: Crank, output: MidiOutput): MidiPlayer {
+export function setupMidi(spool: Spool, output: MidiOutput): MidiPlayer {
   let song: MidiSong | undefined
   let loadToken = 0
   let position = 0
@@ -81,7 +81,7 @@ export function setupMidi(crank: Crank, output: MidiOutput): MidiPlayer {
     for (let i = firstIndex(notes, (note) => note.start >= from); i < notes.length && notes[i].start < to; i++) strike(notes[i])
   }
 
-  trackCrankSpeed(crank, (value) => {
+  trackSpoolSpeed(spool, (value) => {
     speed = value
     if (value === 0) releaseAll()
   })

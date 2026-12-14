@@ -222,9 +222,9 @@ h1 {
   outline: none;
 }
 
-/* The crank takes whatever height the controls below leave over, so the controls always sit flush
-   with the bottom padding. Size containment lets the crank size itself to the shorter side of that space. */
-.crank-area {
+/* The spool takes whatever height the controls below leave over, so the controls always sit flush
+   with the bottom padding. Size containment lets the spool size itself to the shorter side of that space. */
+.spool-area {
   flex: 1;
   min-height: 0;
   container-type: size;
@@ -232,30 +232,30 @@ h1 {
   place-items: center;
 }
 
-.crank {
+.spool {
   width: min(100cqw, 100cqh);
   height: min(100cqw, 100cqh);
   touch-action: none;
 }
 
-.crank-track {
+.spool-track {
   fill: none;
   stroke: var(--color-nickel);
   stroke-width: 6;
 }
 
-.crank-tail path {
+.spool-tail path {
   fill: none;
   stroke: var(--color-white);
   pointer-events: none;
 }
 
-.crank-knob {
+.spool-knob {
   fill: var(--color-white);
   cursor: grab;
 }
 
-.crank-knob.active {
+.spool-knob.active {
   fill: var(--color-electric);
   cursor: grabbing;
 }
@@ -415,8 +415,8 @@ select:disabled:focus-visible {
     grid-column: 1 / -1;
   }
 
-  /* With no fixed page height there is no space left over to fill, so give the crank a square box. */
-  .crank-area {
+  /* With no fixed page height there is no space left over to fill, so give the spool a square box. */
+  .spool-area {
     flex: none;
     aspect-ratio: 1;
     max-height: 24rem;

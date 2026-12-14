@@ -9,8 +9,8 @@ const DECK_COUNT = 2
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 <section id="left" class="panel">
   <small class="byline">// Cephas Teom</small>
-  <h1>Organ Grinder</h1>
-  <p>Play MIDI or audio like a barrel organ; grind by hand or by motor. Drag and drop MIDI, WAV and MP3 files into the files section below each crank.</p>
+  <h1>TapeWinder</h1>
+  <p>Play MIDI or audio on tape; wind by hand or by motor. Drag and drop MIDI, WAV and MP3 files into the files section below each reel.</p>
   <details class="settings" id="device-settings">
   <summary>Routing</summary>
   <div class="devices">
@@ -79,7 +79,7 @@ function togglePlayingAll() {
 const CONTROLLERS_PER_DECK = 8
 midiInput.onMessage((data) => {
   if (data.length < 3) return
-  // Pitch bend down adds friction to every crank (full bend holds them still); bend up speeds them slightly.
+  // Pitch bend down adds friction to every spool (full bend holds them still); bend up speeds them slightly.
   // The wheel springs back to centre on release, which lifts either.
   if ((data[0] & 0xf0) === 0xe0) {
     const bend = ((data[2] << 7) | data[1]) - 8192
