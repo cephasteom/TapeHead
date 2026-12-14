@@ -1,6 +1,7 @@
 import './style.css'
 import { setupAudioOutput } from './audio-output.ts'
 import { FADERS, setupDeck } from './deck.ts'
+import { makeValueEditable } from './editable-value.ts'
 import { setupMidiInput } from './midi-input.ts'
 import { saveFile } from './storage.ts'
 
@@ -20,6 +21,16 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   </div>
   </details>
 </section>
+<section id="bottom-left" class="panel">
+  <div class="transport">
+    <button id="master-play" type="button">Play</button>
+    <button id="master-reset" type="button">Reset</button>
+  </div>
+  <label class="control">
+    <span>Crossfade <output id="crossfade-value">0.00</output></span>
+    <input id="crossfade" type="range" min="-1" max="1" step="0.01" value="0" />
+  </label>
+</section>
 ${Array.from({ length: DECK_COUNT }, () => '<section class="panel deck"></section>').join('')}
 `
 
@@ -32,7 +43,9 @@ function rememberOpen(id: string, key: string) {
 rememberOpen('device-settings', 'device-settings:open')
 
 const el = (id: string) => document.querySelector<HTMLElement>(`#${id}`)!
-const decks = Array.from(document.querySelectorAll<HTMLElement>('.deck'), (container, i) => setupDeck(container, i))
+const decks = Array.from(document.querySelectorAll<HTMLElement>('.deck'), (container, i) =>
+  setupDeck(container, i, () => updateMasterPlay()),
+)
 
 setupAudioOutput(
   el('audio-device'),
@@ -67,11 +80,43 @@ async function seedDefaultAudio() {
 void seedDefaultAudio().then(() => decks[0].restore())
 for (const deck of decks.slice(1)) void deck.restore()
 
-// Space plays every deck, or pauses them all if any is playing.
+// Space and the master Play button play every deck, or pause them all if any is playing.
 function togglePlayingAll() {
   const playing = !decks.some((deck) => deck.isPlaying())
   for (const deck of decks) deck.setPlaying(playing)
 }
+
+const masterPlay = el('master-play')
+// The master button reads Pause while any deck is playing, since pressing it would pause them all.
+function updateMasterPlay() {
+  masterPlay.textContent = decks.some((deck) => deck.isPlaying()) ? 'Pause' : 'Play'
+}
+masterPlay.addEventListener('click', togglePlayingAll)
+el('master-reset').addEventListener('click', () => {
+  for (const deck of decks) deck.reset()
+})
+
+// The crossfader runs from -1 (deck 1 only) to 1 (deck 2 only). At 0 both play at full volume; moving
+// towards one side fades the other deck out, leaving the near deck untouched.
+const crossfade = el('crossfade') as HTMLInputElement
+const crossfadeValue = el('crossfade-value') as HTMLOutputElement
+const CROSSFADE_KEY = 'slider:crossfade'
+function updateCrossfade() {
+  const value = crossfade.valueAsNumber
+  decks[0].setCrossfadeGain(Math.min(1, 1 - value))
+  decks[1].setCrossfadeGain(Math.min(1, 1 + value))
+  crossfadeValue.textContent = value.toFixed(2)
+  localStorage.setItem(CROSSFADE_KEY, crossfade.value)
+}
+const savedCrossfade = localStorage.getItem(CROSSFADE_KEY)
+if (savedCrossfade !== null) crossfade.value = savedCrossfade
+crossfade.addEventListener('input', updateCrossfade)
+crossfade.addEventListener('dblclick', () => {
+  crossfade.value = crossfade.defaultValue
+  updateCrossfade()
+})
+makeValueEditable(crossfade, crossfadeValue, updateCrossfade)
+updateCrossfade()
 
 // MIDI mapping, in blocks of CONTROLLERS_PER_DECK controllers per deck (deck 1 from CC0, deck 2 from CC8):
 // the first at 0 pauses and above 0 plays; the second above 0 resets (0, e.g. a button release, is ignored);
@@ -94,6 +139,15 @@ midiInput.onMessage((data) => {
   if (offset === 0) deck.setPlaying(value > 0)
   else if (offset === 1 && value > 0) deck.reset()
   else if (offset >= 2 && offset < 2 + FADERS.length) deck.setFader(FADERS[offset - 2], value)
+})
+
+// Escape lets go of focus and collapses every expandable area. An in-place value edit handles its own
+// Escape (cancel) and stops it here.
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  document.querySelectorAll('details').forEach((details) => (details.open = false))
+  for (const deck of decks) deck.closePanels()
 })
 
 // Buttons already activate on space natively, so leave those events alone.

@@ -48,12 +48,17 @@ export interface Deck {
   setFader(fader: Fader, value: number): void
   // Loads this deck's stored files into its players.
   restore(): Promise<void>
+  // Closes whichever of Files, Controls and Routing is open.
+  closePanels(): void
+  // Scales this deck's level on top of its Volume fader; the master crossfader sets it.
+  setCrossfadeGain(gain: number): void
 }
 
 // One spool with its own motor, files, controls and routing, rendered into `container`.
 // `index` (0-based) keeps its elements, saved settings and stored files apart from the other decks';
 // the first deck uses the keys there were before there were several, so nothing saved is lost.
-export function setupDeck(container: HTMLElement, index: number): Deck {
+// `onPlayingChange` is called whenever the deck starts or stops playing.
+export function setupDeck(container: HTMLElement, index: number, onPlayingChange: () => void = () => {}): Deck {
   const id = `deck${index + 1}`
   const suffix = index === 0 ? '' : `:${index + 1}`
   const prefix = index === 0 ? '' : `${id}:`
@@ -256,6 +261,7 @@ export function setupDeck(container: HTMLElement, index: number): Deck {
     playing = value
     motor.setPlaying(playing)
     playButton.textContent = playing ? 'Pause' : 'Play'
+    onPlayingChange()
   }
   playButton.addEventListener('click', () => setPlaying(!playing))
   const reset = () => {
@@ -291,9 +297,15 @@ export function setupDeck(container: HTMLElement, index: number): Deck {
     motor.setSmoothing(value)
     spool.setSmoothing(value)
   })
+  let volume = 1
+  let crossfadeGain = 1
+  const applyVolume = () => {
+    audio.setMasterVolume(volume * crossfadeGain)
+    midiOutput.setMasterVolume(volume * crossfadeGain)
+  }
   bindSlider('volume', (value) => {
-    audio.setMasterVolume(value)
-    midiOutput.setMasterVolume(value)
+    volume = value
+    applyVolume()
   })
 
   return {
@@ -310,6 +322,11 @@ export function setupDeck(container: HTMLElement, index: number): Deck {
       slider.value = String(fader === 'speed' ? snapSpeed(mapped) : mapped)
       // Goes through the slider's own handler, so the readout and saved value update too.
       slider.dispatchEvent(new Event('input'))
+    },
+    closePanels: () => showPanel(''),
+    setCrossfadeGain(gain) {
+      crossfadeGain = gain
+      applyVolume()
     },
     async restore() {
       for (const slot of SLOTS) {
