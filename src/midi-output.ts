@@ -13,8 +13,12 @@ export interface MidiOutput {
 }
 
 // Renders the device dropdown into `deviceContainer` and the channel dropdown into
-// `channelContainer`, and sends notes to the selection.
-export function setupMidiOutput(deviceContainer: HTMLElement, channelContainer: HTMLElement): MidiOutput {
+// `channelContainer`, and sends notes to the selection. `keySuffix` keeps each deck's choices apart.
+export function setupMidiOutput(
+  deviceContainer: HTMLElement,
+  channelContainer: HTMLElement,
+  keySuffix = '',
+): MidiOutput {
   deviceContainer.innerHTML = `
     <label class="control">
       <span>MIDI out</span>
@@ -31,8 +35,8 @@ export function setupMidiOutput(deviceContainer: HTMLElement, channelContainer: 
   `
   const deviceSelect = deviceContainer.querySelector<HTMLSelectElement>('.midi-device')!
   const channelSelect = channelContainer.querySelector<HTMLSelectElement>('.midi-channel')!
-  const savedDevice = savedSelect(deviceSelect, 'midi-out-device')
-  const savedChannel = savedSelect(channelSelect, 'midi-out-channel')
+  const savedDevice = savedSelect(deviceSelect, `midi-out-device${keySuffix}`)
+  const savedChannel = savedSelect(channelSelect, `midi-out-channel${keySuffix}`)
   savedChannel.restore()
   channelSelect.addEventListener('change', savedChannel.save)
   deviceSelect.addEventListener('change', savedDevice.save)

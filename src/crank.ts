@@ -31,7 +31,7 @@ export interface Crank {
 
 export function setupCrank(container: HTMLElement): Crank {
   container.innerHTML = `
-    <svg id="crank" viewBox="0 0 ${SIZE} ${SIZE}" aria-label="Hand crank">
+    <svg class="crank" viewBox="0 0 ${SIZE} ${SIZE}" aria-label="Hand crank">
       <circle class="crank-track" cx="${CENTER}" cy="${CENTER}" r="${TRACK_RADIUS}" />
       <g class="crank-tail" stroke-width="${2 * KNOB_RADIUS}">
         ${Array.from({ length: TAIL_SEGMENTS }, (_, i) => `<path stroke-opacity="${(TAIL_OPACITY * (1 - i / TAIL_SEGMENTS)).toFixed(3)}" />`).join('')}
@@ -39,7 +39,7 @@ export function setupCrank(container: HTMLElement): Crank {
       <circle class="crank-knob" r="${KNOB_RADIUS}" />
     </svg>
   `
-  const svg = container.querySelector<SVGSVGElement>('#crank')!
+  const svg = container.querySelector<SVGSVGElement>('.crank')!
   const knob = svg.querySelector<SVGCircleElement>('.crank-knob')!
   const tail = Array.from(svg.querySelectorAll<SVGPathElement>('.crank-tail path'))
 

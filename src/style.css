@@ -56,8 +56,7 @@ body {
   margin: auto;
   border-block: 1px solid var(--color-nickel);
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: auto 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1px;
   background: var(--color-nickel);
 }
@@ -103,12 +102,7 @@ h1 {
 }
 
 
-#left {
-  grid-area: 1 / 1 / span 2;
-}
-
-#right {
-  grid-area: 1 / 2 / span 2;
+.deck {
   padding: 2rem;
   display: flex;
   flex-direction: column;
@@ -133,7 +127,7 @@ h1 {
 
 /* In Routing, the audio channel takes a full row; MIDI out and its channel share the row below. */
 #audio-device,
-#audio-channel {
+.audio-out-channel {
   grid-column: 1 / -1;
 }
 
@@ -230,7 +224,7 @@ h1 {
 
 /* The crank takes whatever height the controls below leave over, so the controls always sit flush
    with the bottom padding. Size containment lets the crank size itself to the shorter side of that space. */
-#top-right {
+.crank-area {
   flex: 1;
   min-height: 0;
   container-type: size;
@@ -238,7 +232,7 @@ h1 {
   place-items: center;
 }
 
-#crank {
+.crank {
   width: min(100cqw, 100cqh);
   height: min(100cqw, 100cqh);
   touch-action: none;
@@ -266,7 +260,7 @@ h1 {
   cursor: grabbing;
 }
 
-#bottom-right {
+.deck-controls {
   flex: none;
   display: flex;
   flex-direction: column;
@@ -276,13 +270,13 @@ h1 {
   margin: 0 auto;
 }
 
-#transport {
+.transport {
   display: flex;
   gap: 0.5rem;
   margin-bottom: 0.5rem;
 }
 
-#transport button {
+.transport button {
   flex: 1;
   padding: 0.5rem 1.5rem;
   border: 3px solid var(--color-nickel);
@@ -293,8 +287,8 @@ h1 {
   cursor: pointer;
 }
 
-#transport button:hover,
-#transport button:focus-visible {
+.transport button:hover,
+.transport button:focus-visible {
   border-color: var(--color-vite);
   outline: none;
 }
@@ -409,27 +403,29 @@ select:disabled:focus-visible {
   border-color: var(--color-nickel);
 }
 
-@media (max-width: 768px) {
+/* Too narrow for three columns: the intro takes the full width above the two decks. */
+@media (max-width: 64rem) {
   #app {
     height: auto;
     max-height: none;
-    grid-template-columns: 1fr;
-    grid-template-rows: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   #left {
-    grid-area: 1 / 1;
-  }
-
-  #right {
-    grid-area: 2 / 1;
+    grid-column: 1 / -1;
   }
 
   /* With no fixed page height there is no space left over to fill, so give the crank a square box. */
-  #top-right {
+  .crank-area {
     flex: none;
     aspect-ratio: 1;
     max-height: 24rem;
+  }
+}
+
+@media (max-width: 768px) {
+  #app {
+    grid-template-columns: 1fr;
   }
 }
 

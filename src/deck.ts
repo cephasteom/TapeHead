@@ -1,0 +1,321 @@
+import { setupAudio, type AudioPlayer } from './audio.ts'
+import { setupCrank } from './crank.ts'
+import { makeValueEditable } from './editable-value.ts'
+import { setupMidi } from './midi.ts'
+import { setupMidiOutput } from './midi-output.ts'
+import { setupMotor } from './motor.ts'
+import { deleteFile, loadFiles, saveFile, type Slot, type StoredFile } from './storage.ts'
+
+const EXTENSIONS: Record<string, Slot> = {
+  mp3: 'audio',
+  wav: 'audio',
+  mid: 'midi',
+  midi: 'midi',
+}
+
+const LIMITS: Record<Slot, number> = { audio: 4, midi: 1 }
+const SLOTS = ['audio', 'midi'] as const
+
+// The Controls faders, in the order their MIDI controllers run.
+export const FADERS = ['speed', 'flutter', 'smoothing', 'volume'] as const
+export type Fader = (typeof FADERS)[number]
+
+// The speed fader snaps to the nearest eighth (0, ±1/8, ±1/4, ±3/8 ... ±2) when it lands near one, so
+// exact musical speeds can be hit despite MIDI's coarse 128 steps.
+const SPEED_SNAP_STEP = 1 / 8
+// How close (in speed units) a fader value must be to snap; about one and a quarter MIDI steps.
+const SPEED_SNAP_DISTANCE = 0.04
+
+function snapSpeed(speed: number) {
+  const nearest = Math.round(speed / SPEED_SNAP_STEP) * SPEED_SNAP_STEP
+  return Math.abs(nearest - speed) <= SPEED_SNAP_DISTANCE ? nearest : speed
+}
+
+function slotOf(file: File): Slot | undefined {
+  return EXTENSIONS[file.name.split('.').pop()?.toLowerCase() ?? '']
+}
+
+export interface Deck {
+  audio: AudioPlayer
+  // Where the audio channel dropdown goes; the audio device is chosen once for every deck.
+  audioChannelContainer: HTMLElement
+  isPlaying(): boolean
+  setPlaying(playing: boolean): void
+  // Sends the crank and every file back to the start.
+  reset(): void
+  setBend(bend: number): void
+  // Moves a Controls fader to a MIDI controller value, 0-127 spread across its range.
+  setFader(fader: Fader, value: number): void
+  // Loads this deck's stored files into its players.
+  restore(): Promise<void>
+}
+
+// One crank with its own motor, files, controls and routing, rendered into `container`.
+// `index` (0-based) keeps its elements, saved settings and stored files apart from the other decks';
+// the first deck uses the keys there were before there were several, so nothing saved is lost.
+export function setupDeck(container: HTMLElement, index: number): Deck {
+  const id = `deck${index + 1}`
+  const suffix = index === 0 ? '' : `:${index + 1}`
+  const prefix = index === 0 ? '' : `${id}:`
+
+  container.innerHTML = `
+<div class="crank-area"></div>
+<div class="deck-controls">
+  <div class="transport">
+    <button class="play" type="button">Play</button>
+    <button class="reset" type="button">Reset</button>
+  </div>
+  <div class="toggles">
+    <button type="button" class="toggle" aria-controls="${id}-files-panel">Files</button>
+    <button type="button" class="toggle" aria-controls="${id}-controls-panel">Controls</button>
+    <button type="button" class="toggle" aria-controls="${id}-routing-panel">Routing</button>
+  </div>
+  <div class="toggle-panel" id="${id}-files-panel">
+  <div class="settings-body">
+    <input class="file-input" type="file" accept=".mp3,.wav,.mid,.midi" multiple hidden />
+    <div class="slot files"></div>
+  </div>
+  </div>
+  <div class="toggle-panel" id="${id}-controls-panel">
+  <div class="settings-body">
+  <label class="control">
+    <span>Speed <output class="speed-value">1.00</output></span>
+    <input class="speed" type="range" min="-2" max="2" step="0.01" value="1" />
+  </label>
+  <label class="control">
+    <span>Flutter <output class="flutter-value">0.00</output></span>
+    <input class="flutter" type="range" min="0" max="1" step="0.01" value="0.2" />
+  </label>
+  <label class="control">
+    <span>Smooth <output class="smoothing-value">0.00</output></span>
+    <input class="smoothing" type="range" min="0" max="1" step="0.01" value="0.2" />
+  </label>
+  <label class="control">
+    <span>Volume <output class="volume-value">1.00</output></span>
+    <input class="volume" type="range" min="0" max="1.25" step="0.01" value="1" />
+  </label>
+  </div>
+  </div>
+  <div class="toggle-panel" id="${id}-routing-panel">
+  <div class="settings-body">
+  <div class="channels">
+    <div class="audio-out-channel"></div>
+    <div class="midi-out-device"></div>
+    <div class="midi-out-channel"></div>
+  </div>
+  </div>
+  </div>
+</div>
+`
+  const el = <T extends HTMLElement = HTMLElement>(selector: string) => container.querySelector<T>(selector)!
+
+  // Files, Controls and Routing share one space: opening one closes the others, and clicking the open one closes it.
+  // The open panel is remembered ('' for none); Files starts open.
+  const toggles = Array.from(container.querySelectorAll<HTMLButtonElement>('.toggle'))
+  const openPanelKey = `open-panel${suffix}`
+  const showPanel = (panel: string) => {
+    for (const toggle of toggles) {
+      const name = toggle.getAttribute('aria-controls')!.slice(id.length + 1)
+      const open = name === panel
+      toggle.setAttribute('aria-expanded', String(open))
+      const element = el(`#${id}-${name}`)
+      element.classList.toggle('open', open)
+      element.inert = !open
+    }
+    localStorage.setItem(openPanelKey, panel)
+  }
+  for (const toggle of toggles) {
+    toggle.addEventListener('click', () => {
+      const name = toggle.getAttribute('aria-controls')!.slice(id.length + 1)
+      showPanel(toggle.getAttribute('aria-expanded') === 'true' ? '' : name)
+    })
+  }
+  showPanel(localStorage.getItem(openPanelKey) ?? 'files-panel')
+
+  const crank = setupCrank(el('.crank-area'))
+  const motor = setupMotor(crank)
+  const audio = setupAudio(crank)
+  const midiOutput = setupMidiOutput(el('.midi-out-device'), el('.midi-out-channel'), suffix)
+  const midi = setupMidi(crank, midiOutput)
+
+  // Files currently stored in each slot, kept in step by refresh.
+  const stored: Record<Slot, StoredFile[]> = { audio: [], midi: [] }
+  const filesEl = el<HTMLDivElement>('.files')
+  const input = el<HTMLInputElement>('.file-input')
+  const isFull = (slot: Slot) => stored[slot].length >= LIMITS[slot]
+  const allFull = () => SLOTS.every(isFull)
+
+  const addToPlayer = (slot: Slot, file: StoredFile) => {
+    if (slot === 'audio') void audio.add(file.name, file.blob).catch(() => alert(`Could not decode ${file.name}.`))
+    else void midi.load(file.blob).catch(() => alert('Could not read that MIDI file.'))
+  }
+
+  // A volume slider for one file, remembered by file name and applied straight away.
+  const volumeControl = (slot: Slot, fileName: string) => {
+    const key = `volume:${prefix}${slot}:${fileName}`
+    const apply = (volume: number) => {
+      if (slot === 'audio') audio.setVolume(fileName, volume)
+      else midiOutput.setVolume(volume)
+    }
+    const label = document.createElement('label')
+    label.className = 'control'
+    label.innerHTML = '<input type="range" min="0" max="1.25" step="0.01" value="1" aria-label="Volume" />'
+    const slider = label.querySelector('input')!
+    const update = () => {
+      apply(slider.valueAsNumber)
+      localStorage.setItem(key, slider.value)
+    }
+    const saved = localStorage.getItem(key)
+    if (saved !== null) slider.value = saved
+    slider.addEventListener('input', update)
+    slider.addEventListener('dblclick', () => {
+      slider.value = slider.defaultValue
+      update()
+    })
+    update()
+    return label
+  }
+
+  // Lists every stored file in the Files box: audio first, then MIDI.
+  const render = () => {
+    const files = SLOTS.flatMap((slot) => stored[slot].map((file) => ({ slot, file })))
+    filesEl.classList.toggle('empty', files.length === 0)
+    filesEl.classList.toggle('full', allFull())
+    filesEl.replaceChildren()
+    if (files.length === 0) {
+      const none = document.createElement('span')
+      none.textContent = 'No files'
+      filesEl.append(none)
+    }
+    for (const { slot, file } of files) {
+      const row = document.createElement('div')
+      row.className = 'file'
+      const name = document.createElement('span')
+      name.textContent = file.name
+      const clear = document.createElement('button')
+      clear.type = 'button'
+      clear.className = 'clear'
+      clear.setAttribute('aria-label', `Remove ${file.name}`)
+      clear.textContent = '×'
+      clear.addEventListener('click', async () => {
+        await deleteFile(prefix, slot, file.name)
+        if (slot === 'audio') audio.remove(file.name)
+        else void midi.load(undefined)
+        await refresh(slot)
+      })
+      row.append(name, clear)
+      filesEl.append(row, volumeControl(slot, file.name))
+    }
+  }
+
+  const refresh = async (slot: Slot) => {
+    stored[slot] = await loadFiles(prefix, slot)
+    render()
+  }
+
+  // Sorts each file by type and adds it until its type is full; a file with a name already stored replaces it.
+  // Files of other types are ignored.
+  const handleFiles = async (files: Iterable<File>) => {
+    for (const file of files) {
+      const slot = slotOf(file)
+      if (!slot) continue
+      if (isFull(slot) && !stored[slot].some((f) => f.name === file.name)) continue
+      await saveFile(prefix, slot, file)
+      addToPlayer(slot, { name: file.name, blob: file })
+      await refresh(slot)
+    }
+  }
+
+  input.addEventListener('change', async () => {
+    await handleFiles(Array.from(input.files ?? []))
+    input.value = ''
+  })
+  filesEl.addEventListener('dragover', (e) => {
+    if (allFull()) {
+      e.dataTransfer!.dropEffect = 'none'
+      return
+    }
+    filesEl.classList.add('dragging')
+  })
+  filesEl.addEventListener('dragleave', (e) => {
+    if (!filesEl.contains(e.relatedTarget as Node | null)) filesEl.classList.remove('dragging')
+  })
+  filesEl.addEventListener('drop', (e) => {
+    filesEl.classList.remove('dragging')
+    if (!allFull()) void handleFiles(Array.from(e.dataTransfer?.files ?? []))
+  })
+  // Clicking the box (away from its controls) browses for files, unless every type is full.
+  filesEl.addEventListener('click', (e) => {
+    if (allFull() || (e.target as Element).closest('button, input, label')) return
+    input.click()
+  })
+
+  const playButton = el<HTMLButtonElement>('.play')
+  let playing = false
+  const setPlaying = (value: boolean) => {
+    playing = value
+    motor.setPlaying(playing)
+    playButton.textContent = playing ? 'Pause' : 'Play'
+  }
+  playButton.addEventListener('click', () => setPlaying(!playing))
+  const reset = () => {
+    crank.reset()
+    audio.reset()
+    midi.reset()
+  }
+  el('.reset').addEventListener('click', reset)
+
+  const bindSlider = (name: Fader, apply: (value: number) => void) => {
+    const slider = el<HTMLInputElement>(`.${name}`)
+    const output = el<HTMLOutputElement>(`.${name}-value`)
+    const key = `slider:${name}${suffix}`
+    const update = () => {
+      apply(slider.valueAsNumber)
+      output.textContent = slider.valueAsNumber.toFixed(2)
+      localStorage.setItem(key, slider.value)
+    }
+    const saved = localStorage.getItem(key)
+    if (saved !== null) slider.value = saved
+    slider.addEventListener('input', update)
+    slider.addEventListener('dblclick', () => {
+      slider.value = slider.defaultValue
+      update()
+    })
+    makeValueEditable(slider, output, update)
+    update()
+  }
+
+  bindSlider('speed', motor.setSpeed)
+  bindSlider('flutter', motor.setFlutter)
+  bindSlider('smoothing', (value) => {
+    motor.setSmoothing(value)
+    crank.setSmoothing(value)
+  })
+  bindSlider('volume', (value) => {
+    audio.setMasterVolume(value)
+    midiOutput.setMasterVolume(value)
+  })
+
+  return {
+    audio,
+    audioChannelContainer: el('.audio-out-channel'),
+    isPlaying: () => playing,
+    setPlaying,
+    reset,
+    setBend: motor.setBend,
+    setFader(fader, value) {
+      const slider = el<HTMLInputElement>(`.${fader}`)
+      const min = Number(slider.min)
+      const mapped = min + (value / 127) * (Number(slider.max) - min)
+      slider.value = String(fader === 'speed' ? snapSpeed(mapped) : mapped)
+      // Goes through the slider's own handler, so the readout and saved value update too.
+      slider.dispatchEvent(new Event('input'))
+    },
+    async restore() {
+      for (const slot of SLOTS) {
+        for (const file of await loadFiles(prefix, slot)) addToPlayer(slot, file)
+        await refresh(slot)
+      }
+    },
+  }
+}
