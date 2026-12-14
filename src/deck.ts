@@ -89,15 +89,15 @@ export function setupDeck(container: HTMLElement, index: number, onTransportChan
 <div class="spool-area"></div>
 <div class="deck-controls">
   <div class="transport">
-    <button class="to-start" type="button" aria-label="Back to start" title="Back to start">${icon('to-start')}</button>
-    <button class="rewind" type="button" aria-label="Rewind" title="Rewind" aria-pressed="false">${icon('rewind')}</button>
-    <button class="play" type="button" aria-label="Play" title="Play">${icon('play')}</button>
-    <button class="fast-forward" type="button" aria-label="Fast forward" title="Fast forward" aria-pressed="false">${icon('fast-forward')}</button>
-    <button class="mute" type="button" aria-label="Mute" title="Mute" aria-pressed="false">${icon('sound')}</button>
+    <button class="to-start" type="button" aria-label="Back to start" data-tip="Back to start">${icon('to-start')}</button>
+    <button class="rewind" type="button" aria-label="Rewind" data-tip="Rewind" aria-pressed="false">${icon('rewind')}</button>
+    <button class="play" type="button" aria-label="Play" data-tip="Play">${icon('play')}</button>
+    <button class="fast-forward" type="button" aria-label="Fast forward" data-tip="Fast forward" aria-pressed="false">${icon('fast-forward')}</button>
+    <button class="mute" type="button" aria-label="Mute" data-tip="Mute" aria-pressed="false">${icon('sound')}</button>
   </div>
   <div class="transport loop-controls">
-    <button class="loop" type="button" aria-pressed="false">Loop</button>
-    <button class="clear-loop" type="button" disabled>Clear</button>
+    <button class="loop" type="button" aria-pressed="false" data-tip="Loop">Loop</button>
+    <button class="clear-loop" type="button" data-tip="Clear loop" disabled>Clear</button>
   </div>
   <div class="toggles">
     <button type="button" class="toggle" aria-controls="${id}-files-panel">Files</button>

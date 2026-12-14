@@ -27,12 +27,12 @@ export function showPlayIcon(button: HTMLElement, playing: boolean) {
   const label = playing ? 'Pause' : 'Play'
   button.innerHTML = icon(playing ? 'pause' : 'play')
   button.setAttribute('aria-label', label)
-  button.title = label
+  button.dataset.tip = label
 }
 
 // Shows a mute button as pressed (speaker crossed out) or not, with a label to match.
 export function showMuteButton(button: HTMLElement, muted: boolean) {
   button.innerHTML = icon(muted ? 'muted' : 'sound')
   button.setAttribute('aria-pressed', String(muted))
-  button.title = muted ? 'Unmute' : 'Mute'
+  button.dataset.tip = muted ? 'Unmute' : 'Mute'
 }

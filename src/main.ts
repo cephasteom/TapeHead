@@ -6,6 +6,7 @@ import { icon, showMuteButton, showPlayIcon, showWindButton } from './icons.ts'
 import { setupMidiInput } from './midi-input.ts'
 import { nextWind, type Wind } from './motor.ts'
 import { saveFile } from './storage.ts'
+import { setupTooltips } from './tooltip.ts'
 
 const DECK_COUNT = 2
 
@@ -17,15 +18,15 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 </section>
 <section id="bottom-left" class="panel">
   <div class="transport">
-    <button id="master-to-start" type="button" aria-label="Back to start" title="Back to start">${icon('to-start')}</button>
-    <button id="master-rewind" type="button" aria-label="Rewind" title="Rewind" aria-pressed="false">${icon('rewind')}</button>
-    <button id="master-play" type="button" aria-label="Play" title="Play">${icon('play')}</button>
-    <button id="master-fast-forward" type="button" aria-label="Fast forward" title="Fast forward" aria-pressed="false">${icon('fast-forward')}</button>
-    <button id="master-mute" class="mute" type="button" aria-label="Mute" title="Mute every reel" aria-pressed="false">${icon('sound')}</button>
+    <button id="master-to-start" type="button" aria-label="Back to start" data-tip="Back to start">${icon('to-start')}</button>
+    <button id="master-rewind" type="button" aria-label="Rewind" data-tip="Rewind" aria-pressed="false">${icon('rewind')}</button>
+    <button id="master-play" type="button" aria-label="Play" data-tip="Play">${icon('play')}</button>
+    <button id="master-fast-forward" type="button" aria-label="Fast forward" data-tip="Fast forward" aria-pressed="false">${icon('fast-forward')}</button>
+    <button id="master-mute" class="mute" type="button" aria-label="Mute" data-tip="Mute every reel" aria-pressed="false">${icon('sound')}</button>
   </div>
   <div class="transport loop-controls">
-    <button id="master-loop" class="loop" type="button" aria-pressed="false" title="Loop every reel">Loop</button>
-    <button id="master-clear-loop" type="button" title="Clear every loop" disabled>Clear</button>
+    <button id="master-loop" class="loop" type="button" aria-pressed="false" data-tip="Loop every reel">Loop</button>
+    <button id="master-clear-loop" type="button" data-tip="Clear every loop" disabled>Clear</button>
   </div>
   <label class="control">
     <span>Crossfade <output id="crossfade-value">0.00</output></span>
@@ -144,7 +145,7 @@ function updateMasterTransport() {
   masterLoop.classList.toggle('set', decks.every((deck) => deck.hasLoop()))
   masterClearLoop.disabled = !decks.some((deck) => deck.isMarkingLoop() || deck.hasLoop())
   showMuteButton(masterMute, allMuted())
-  masterMute.title = allMuted() ? 'Unmute every reel' : 'Mute every reel'
+  masterMute.dataset.tip = allMuted() ? 'Unmute every reel' : 'Mute every reel'
 }
 masterPlay.addEventListener('click', togglePlayingAll)
 masterRewind.addEventListener('click', () => stepWindingAll(-1))
@@ -260,3 +261,23 @@ document.addEventListener('keydown', (event) => {
     : deckContainers[mapped.reel].querySelector<HTMLElement>(`.${mapped.command}`)
   button?.click()
 })
+
+// Hover notes showing each control's mapping: a reel's key on its own buttons, Shift with either reel's
+// key (plus Space for Play) on the master buttons, and the MIDI controller on each slider.
+const keyName = (code: string) => code.replace(/^Key/, '')
+for (const [command, ...codes] of COMMAND_KEYS) {
+  codes.forEach((code, reel) => {
+    deckContainers[reel].querySelector<HTMLElement>(`.${command}`)!.dataset.mapping = `Key: ${keyName(code)}`
+  })
+  const masterKeys = codes.map((code) => `Shift+${keyName(code)}`)
+  if (command === 'play') masterKeys.unshift('Space')
+  el(`master-${command}`).dataset.mapping = `Keys: ${masterKeys.join(', ')}`
+}
+crossfade.dataset.mapping = `MIDI CC ${CROSSFADE_CONTROLLER}`
+deckContainers.forEach((container, reel) => {
+  FADERS.forEach((fader, i) => {
+    const controller = FIRST_FADER_CONTROLLER + reel * FADERS.length + i
+    container.querySelector<HTMLElement>(`.${fader}`)!.dataset.mapping = `MIDI CC ${controller}`
+  })
+})
+setupTooltips()
