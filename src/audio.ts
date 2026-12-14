@@ -87,6 +87,8 @@ export interface AudioPlayer {
   setChannel(channel: number | undefined): void
   // Scales one file's level; 1 is unchanged. Applies to the file whenever it is added.
   setVolume(id: string, volume: number): void
+  // Scales the level of every file together, on top of each file's own volume; 1 is unchanged.
+  setMasterVolume(volume: number): void
 }
 
 // Plays the audio at whatever speed the crank is turning, whether by hand or by the motor.
@@ -97,19 +99,23 @@ export function setupAudio(crank: Crank): AudioPlayer {
   const wanted = new Set<string>()
   let channel: number | undefined
   const volumes = new Map<string, number>()
+  let masterVolume = 1
+  let master: GainNode | undefined
   let routing: { splitter: ChannelSplitterNode; merger: ChannelMergerNode } | undefined
 
   // Wires the worklet to the destination through a merger so it can land on any one channel.
   const route = () => {
-    if (!context || !node) return
+    if (!context || !node || !master) return
     node.disconnect()
+    master.disconnect()
     routing?.merger.disconnect()
     const count = Math.max(2, context.destination.maxChannelCount)
     context.destination.channelCount = count
     context.destination.channelInterpretation = 'discrete'
     const splitter = context.createChannelSplitter(2)
     const merger = context.createChannelMerger(count)
-    node.connect(splitter)
+    node.connect(master)
+    master.connect(splitter)
     for (let i = 0; i < 2; i++) {
       splitter.connect(merger, i, channel === undefined ? i : Math.min(channel, count - 1))
     }
@@ -132,6 +138,7 @@ export function setupAudio(crank: Crank): AudioPlayer {
         URL.revokeObjectURL(url)
       }
       node = new AudioWorkletNode(context, 'scrub', { outputChannelCount: [2] })
+      master = new GainNode(context, { gain: masterVolume })
       route()
     })())
 
@@ -148,6 +155,10 @@ export function setupAudio(crank: Crank): AudioPlayer {
     setVolume(id, volume) {
       volumes.set(id, volume)
       node?.port.postMessage({ volume: id, gain: volume })
+    },
+    setMasterVolume(volume) {
+      masterVolume = volume
+      if (master) master.gain.value = volume
     },
     setChannel(next) {
       channel = next

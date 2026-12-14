@@ -8,6 +8,8 @@ export interface MidiOutput {
   controlChange(controller: number, value: number): void
   // Scales the velocity of notes started from now on; 1 is unchanged.
   setVolume(volume: number): void
+  // Scales velocity on top of the file's own volume; 1 is unchanged.
+  setMasterVolume(volume: number): void
 }
 
 // Renders the device dropdown into `deviceContainer` and the channel dropdown into
@@ -36,6 +38,7 @@ export function setupMidiOutput(deviceContainer: HTMLElement, channelContainer: 
   deviceSelect.addEventListener('change', savedDevice.save)
   let access: MIDIAccess | undefined
   let volume = 1
+  let masterVolume = 1
 
   const selectedOutput = () => access?.outputs.get(deviceSelect.value)
 
@@ -69,10 +72,13 @@ export function setupMidiOutput(deviceContainer: HTMLElement, channelContainer: 
     setVolume(next) {
       volume = next
     },
+    setMasterVolume(next) {
+      masterVolume = next
+    },
     noteOn(pitch, velocity) {
       const output = selectedOutput()
       const channel = channelSelect.selectedIndex
-      const scaled = Math.min(127, Math.round(velocity * volume * 127))
+      const scaled = Math.min(127, Math.round(velocity * volume * masterVolume * 127))
       // Velocity 0 would read as a note-off, so a note scaled down to nothing isn't sent at all.
       if (scaled < 1) return () => {}
       output?.send([0x90 | channel, pitch, scaled])

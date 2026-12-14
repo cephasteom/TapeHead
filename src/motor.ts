@@ -10,6 +10,8 @@ const MAX_WOBBLE = 0.4
 // How fast the wobble evolves, as a multiple of real time, at flutter 0 and 1.
 const MIN_WOBBLE_RATE = 0
 const MAX_WOBBLE_RATE = 1
+// Fraction of extra speed a full upward bend adds.
+const MAX_BEND_BOOST = 0.25
 
 // Smooth pseudo-random value in [-1, 1] built from incommensurate sine waves.
 function wobble(phase: number): number {
@@ -25,6 +27,10 @@ export interface Motor {
   setSpeed(speed: number): void
   setFlutter(flutter: number): void
   setSmoothing(smoothing: number): void
+  // Briefly brakes or pushes the crank while the motor turns it, from -1 (friction that holds it still)
+  // through 0 (none) to 1 (a slight push, MAX_BEND_BOOST faster). Applied and lifted at once, unlike
+  // speed, so it suits brief changes such as a pitch bend.
+  setBend(bend: number): void
 }
 
 export function setupMotor(crank: Crank): Motor {
@@ -33,6 +39,7 @@ export function setupMotor(crank: Crank): Motor {
   let speed = 0
   let flutter = 0
   let smoothing = 0
+  let bend = 0
   // What the sliders ask for; speed and flutter ease toward these.
   let targetSpeed = 1
   let targetFlutter = 0
@@ -57,7 +64,7 @@ export function setupMotor(crank: Crank): Motor {
     wobblePhase += dt * rate
     if (!crank.isDragging()) {
       const wobbleFactor = WOBBLE_ENABLED ? 1 + flutter * MAX_WOBBLE * wobble(wobblePhase) : 1
-      const radiansPerSecond = BASE_REVOLUTIONS_PER_SECOND * 2 * Math.PI * speed * wobbleFactor
+      const radiansPerSecond = BASE_REVOLUTIONS_PER_SECOND * 2 * Math.PI * speed * wobbleFactor * (1 + bend * (bend > 0 ? MAX_BEND_BOOST : 1))
       crank.setAngle(crank.getAngle() + radiansPerSecond * dt, now)
     }
     requestAnimationFrame(frame)
@@ -78,5 +85,6 @@ export function setupMotor(crank: Crank): Motor {
     setSpeed: (value) => (targetSpeed = value),
     setFlutter: (value) => (targetFlutter = value),
     setSmoothing: (value) => (smoothing = value),
+    setBend: (value) => (bend = Math.min(1, Math.max(-1, value))),
   }
 }
