@@ -35,8 +35,9 @@ export const BLOCK_FADERS = ['tape', 'speed', 'flutter', 'smoothing'] as const
 export const FADERS = ['volume', ...BLOCK_FADERS] as const
 export type Fader = (typeof FADERS)[number]
 
-// MIDI controllers drive the sliders only: CC1-3 are reels 1-3's Volume, CC4-7 reel 1's
+// MIDI controllers drive the sliders only: CC0 is the master Volume, CC1-3 are reels 1-3's Volume, CC4-7 reel 1's
 // Tape, Speed, Flutter and Smooth, CC8-11 reel 2's and CC12-15 reel 3's. Pitch bend brakes or pushes every spool.
+export const MASTER_VOLUME_CONTROLLER = 0
 const FIRST_VOLUME_CONTROLLER = 1
 const FIRST_BLOCK_CONTROLLER = 4
 const REELS = 3

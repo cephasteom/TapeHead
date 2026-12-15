@@ -1,19 +1,25 @@
 import { COMMANDS, runMasterCommand, type Command } from '../controls/commands.ts'
-import { masterKeyLabel } from '../controls/mappings.ts'
+import { controllerLabel, MASTER_VOLUME_CONTROLLER, masterKeyLabel } from '../controls/mappings.ts'
 import { BANDS } from '../engine/audio/player.ts'
 import type { Mixer } from '../engine/mixer.ts'
 import { keys, setting } from '../settings.ts'
+import { mountPanelToggles } from './panel-toggles.ts'
 import { icon, showBandButton, showMuteButton, showPlayIcon, showWindButton } from './icons.ts'
+import { bindSlider, type Slider } from './slider.ts'
 
 export interface MasterView {
+  // The master Volume slider, so a MIDI controller can move it.
+  volume: Slider
   // Where the Routing dropdowns go.
   audioDeviceContainer: HTMLElement
   midiInDeviceContainer: HTMLElement
   midiInChannelContainer: HTMLElement
+  // Closes Controls or Routing, whichever is open.
+  closePanels(): void
 }
 
 // Renders the master controls into `container`: transport and loop buttons that act on every deck, and the
-// Routing section.
+// Controls (master Volume) and Routing sections.
 export function mountMasterView(container: HTMLElement, mixer: Mixer): MasterView {
   const map = (command: Command) => `data-mapping="${masterKeyLabel(command)}"`
   container.innerHTML = `
@@ -33,14 +39,27 @@ export function mountMasterView(container: HTMLElement, mixer: Mixer): MasterVie
     <button id="master-loop" class="loop" type="button" aria-pressed="false" data-tip="Loop every reel" ${map('loop')}>Loop</button>
     <button id="master-clear-loop" type="button" data-tip="Clear every loop" ${map('clear-loop')} disabled>Clear</button>
   </div>
-  <details class="settings" id="device-settings">
-  <summary>Routing</summary>
+  <div class="toggles">
+    <button type="button" class="toggle" aria-controls="master-controls-panel">Controls</button>
+    <button type="button" class="toggle" aria-controls="master-routing-panel">Routing</button>
+  </div>
+  <div class="toggle-panel" id="master-controls-panel">
+  <div class="settings-body">
+  <label class="control">
+    <span>Volume <output class="master-volume-value">1.00</output></span>
+    <input id="master-volume" type="range" min="0" max="1.25" step="0.01" value="1" data-tip="Volume of every reel" data-mapping="${controllerLabel(MASTER_VOLUME_CONTROLLER)}" />
+  </label>
+  </div>
+  </div>
+  <div class="toggle-panel" id="master-routing-panel">
+  <div class="settings-body">
   <div class="devices">
     <div id="audio-device"></div>
     <div id="midi-in-device"></div>
     <div id="midi-in-channel"></div>
   </div>
-  </details>
+  </div>
+  </div>
 `
   const el = <T extends HTMLElement = HTMLElement>(id: string) => container.querySelector<T>(`#${id}`)!
 
@@ -62,15 +81,23 @@ export function mountMasterView(container: HTMLElement, mixer: Mixer): MasterVie
   mixer.onChange(showState)
   showState()
 
-  // Remember whether Routing is expanded; it starts collapsed.
-  const details = el<HTMLDetailsElement>('device-settings')
-  const routingOpen = setting(keys.deviceSettingsOpen)
-  details.open = routingOpen.get() === '1'
-  details.addEventListener('toggle', () => routingOpen.set(details.open ? '1' : '0'))
+  const volume = bindSlider(
+    el<HTMLInputElement>('master-volume'),
+    container.querySelector<HTMLOutputElement>('.master-volume-value')!,
+    keys.slider('master-volume'),
+    mixer.setVolume,
+  )
+
+  // Controls and Routing share one space, as a deck's panels do. Both start closed, unless Routing was left
+  // expanded back when it was a section of its own.
+  const routingWasOpen = setting(keys.deviceSettingsOpen).get() === '1'
+  const panels = mountPanelToggles(container, 'master', setting(keys.masterOpenPanel), routingWasOpen ? 'routing-panel' : '')
 
   return {
+    volume,
     audioDeviceContainer: el('audio-device'),
     midiInDeviceContainer: el('midi-in-device'),
     midiInChannelContainer: el('midi-in-channel'),
+    closePanels: panels.close,
   }
 }

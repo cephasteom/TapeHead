@@ -1,7 +1,7 @@
 /* Narrow and short windows. Comes after the rules it overrides. */
 
-/* Too narrow for the intro beside the decks (deck-count.ts sets .stacked): the intro and master controls take
-   the full width above them. */
+/* Too narrow for the intro beside the decks (deck-count.ts sets .stacked): the intro and master controls move to
+   a row above them. */
 .stacked {
   #app {
     height: auto;
@@ -10,13 +10,18 @@
     grid-template-rows: none;
   }
 
-  #left,
+  /* With two or more decks the intro and master controls share the top row, the master controls taking the last
+     column so they line up with a deck rather than stretching across the page. */
+  #left {
+    grid-area: 1 / 1 / 2 / -2;
+  }
+
   #bottom-left {
-    grid-area: auto / 1 / auto / -1;
+    grid-area: 1 / -2 / 2 / -1;
   }
 
   #app.single-deck #left {
-    grid-row: auto;
+    grid-area: auto / 1 / auto / -1;
   }
 
   .deck {
@@ -31,19 +36,14 @@
   }
 }
 
-/* Too narrow for every deck side by side: two to a row. */
-@media (max-width: 64rem) {
-  .stacked #app {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .stacked #app.single-deck {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
+/* One column: the intro and master controls stack above the decks again. */
 @media (max-width: 768px) {
   .stacked #app {
     grid-template-columns: 1fr;
+  }
+
+  .stacked #left,
+  .stacked #bottom-left {
+    grid-area: auto / 1 / auto / -1;
   }
 }

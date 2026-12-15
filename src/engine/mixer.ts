@@ -37,6 +37,8 @@ export interface Mixer {
   toggleBand(band: Band): void
   // A pitch bend, -1 to 1, applied to every deck.
   setBend(bend: number): void
+  // The master Volume, scaling every deck's own (decks out of use too, so they keep it when put back).
+  setVolume(volume: number): void
 }
 
 export function createMixer(allDecks: Deck[]): Mixer {
@@ -97,5 +99,6 @@ export function createMixer(allDecks: Deck[]): Mixer {
       for (const deck of decks) deck.setBand(band, on)
     },
     setBend: (bend) => decks.forEach((deck) => deck.setBend(bend)),
+    setVolume: (volume) => allDecks.forEach((deck) => deck.setMasterVolume(volume)),
   }
 }

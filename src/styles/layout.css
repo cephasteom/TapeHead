@@ -30,7 +30,7 @@
 
 .deck {
   grid-row: span 2;
-  padding: 2rem;
+  padding: 1rem 2rem 2rem;
   display: flex;
   flex-direction: column;
   gap: 1rem;
@@ -102,10 +102,6 @@
 #audio-device,
 .audio-out-channel {
   grid-column: 1 / -1;
-}
-
-.devices {
-  margin-top: 1rem;
 }
 
 .control span {

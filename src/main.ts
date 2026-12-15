@@ -46,14 +46,14 @@ mountAudioOutputSelects(
 )
 const midiInput = createMidiInput()
 mountMidiInputSelects(midiInput, master.midiInDeviceContainer, master.midiInChannelContainer)
-setupMidiMap(midiInput, mixer, deckViews.map((view) => view.faders))
+setupMidiMap(midiInput, mixer, deckViews.map((view) => view.faders), master.volume)
 
 // Escape lets go of focus and collapses every expandable area.
 setupKeyboard(
   mixer,
   () => {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-    document.querySelectorAll('details').forEach((details) => (details.open = false))
+    master.closePanels()
     for (const view of deckViews) view.closePanels()
   },
   (deck, panel) => deckViews[deck].togglePanel(panel),

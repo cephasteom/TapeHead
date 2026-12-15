@@ -6,14 +6,17 @@ const DEFAULT_COUNT = 1
 const MAX_WIDTHS = [50, 77.5, 90]
 // ...and how far below that the window can shrink before the intro stacks above the decks (85rem with 3 decks).
 const STACK_RATIO = 85 / 90
-// Windows this narrow (mobile; the same breakpoint as styles/responsive.css) get one deck and no + or -.
+// Windows this narrow (mobile; the same breakpoint as styles/responsive.css) get one deck and no + or -...
 const MOBILE = '(max-width: 768px)'
+// ...and these (tablet) at most two, as a third would sit alone on a row below the other two.
+const TABLET = '(max-width: 64rem)'
+const TABLET_MAX = 2
 
 // The + and - buttons in the top right of the last deck in use: + puts the next deck in use to its right,
 // - takes that last deck out. The count is remembered, and starts at one deck. With a single deck the master
 // controls are hidden, as the deck's own do the same. The page's width, and the window widths at which it fills
-// the window and stacks, follow the number of decks. On mobile there is only ever the first deck; the remembered
-// count comes back once the window is wide enough.
+// the window and stacks, follow the number of decks. On mobile there is only ever the first deck, and on tablet
+// at most two; the remembered count comes back once the window is wide enough.
 export function mountDeckCountButtons(app: HTMLElement, containers: HTMLElement[], mixer: Mixer) {
   const max = containers.length
   const saved = setting(keys.deckCount)
@@ -51,17 +54,22 @@ export function mountDeckCountButtons(app: HTMLElement, containers: HTMLElement[
   }
 
   const mobile = matchMedia(MOBILE)
+  const tablet = matchMedia(TABLET)
   // The count chosen with + and -, whatever the window allows.
   let chosen = Math.max(1, Math.min(Number(saved.get() ?? DEFAULT_COUNT) || DEFAULT_COUNT, max))
 
+  // The count on screen.
+  let count = chosen
+
   const show = () => {
-    const count = mobile.matches ? 1 : chosen
+    const allowed = mobile.matches ? 1 : tablet.matches ? Math.min(TABLET_MAX, max) : max
+    count = Math.min(chosen, allowed)
     mixer.setDeckCount(count)
     containers.forEach((container, i) => (container.hidden = i >= count))
     containers[count - 1].append(buttons)
     buttons.hidden = mobile.matches
     remove.hidden = count === 1
-    add.hidden = count === max
+    add.hidden = count === allowed
     fitPage(count)
     app.classList.toggle('single-deck', count === 1)
   }
@@ -71,8 +79,10 @@ export function mountDeckCountButtons(app: HTMLElement, containers: HTMLElement[
     show()
   }
 
-  remove.addEventListener('click', () => choose(chosen - 1))
-  add.addEventListener('click', () => choose(chosen + 1))
+  // From the count on screen, which on a narrow window may be less than the one chosen.
+  remove.addEventListener('click', () => choose(count - 1))
+  add.addEventListener('click', () => choose(count + 1))
   mobile.addEventListener('change', show)
+  tablet.addEventListener('change', show)
   show()
 }

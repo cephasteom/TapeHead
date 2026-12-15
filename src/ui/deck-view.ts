@@ -6,6 +6,7 @@ import type { Deck } from '../engine/deck.ts'
 import { keys, setting } from '../settings.ts'
 import { mountFileList } from './file-list.ts'
 import { icon, showBandButton, showMuteButton, showPlayIcon, showWindButton } from './icons.ts'
+import { mountPanelToggles } from './panel-toggles.ts'
 import { mountMidiOutputSelects } from './routing.ts'
 import { bindSlider, type Slider } from './slider.ts'
 import { mountSpoolView } from './spool-view.ts'
@@ -97,26 +98,8 @@ export function mountDeckView(container: HTMLElement, deck: Deck, files: DeckFil
 
   mountSpoolView(el('.spool-area'), deck.spool)
 
-  // Files, Controls and Routing share one space: opening one closes the others, and clicking the open one
-  // closes it. The open panel is remembered ('' for none); Files starts open.
-  const toggles = Array.from(container.querySelectorAll<HTMLButtonElement>('.toggle'))
-  const panelOf = (toggle: HTMLButtonElement) => toggle.getAttribute('aria-controls')!.slice(id.length + 1)
-  const openPanel = setting(keys.openPanel(index))
-  const showPanel = (panel: string) => {
-    for (const toggle of toggles) {
-      const name = panelOf(toggle)
-      const open = name === panel
-      toggle.setAttribute('aria-expanded', String(open))
-      const element = el(`#${id}-${name}`)
-      element.classList.toggle('open', open)
-      element.inert = !open
-    }
-    openPanel.set(panel)
-  }
-  const toggle = (toggle: HTMLButtonElement) =>
-    showPanel(toggle.getAttribute('aria-expanded') === 'true' ? '' : panelOf(toggle))
-  for (const button of toggles) button.addEventListener('click', () => toggle(button))
-  showPanel(openPanel.get() ?? 'files-panel')
+  // Files, Controls and Routing share one space; Files starts open.
+  const panels = mountPanelToggles(container, id, setting(keys.openPanel(index)), 'files-panel')
 
   // Transport: each button runs its command; the buttons then show the deck's state.
   for (const command of COMMANDS) el(`.${command}`).addEventListener('click', () => runDeckCommand(deck, command))
@@ -151,7 +134,7 @@ export function mountDeckView(container: HTMLElement, deck: Deck, files: DeckFil
   return {
     faders,
     audioChannelContainer: el('.audio-out-channel'),
-    closePanels: () => showPanel(''),
-    togglePanel: (panel) => toggle(el<HTMLButtonElement>(`.toggle[aria-controls="${id}-${panel}-panel"]`)),
+    closePanels: panels.close,
+    togglePanel: (panel) => panels.toggle(`${panel}-panel`),
   }
 }

@@ -1,7 +1,7 @@
 import type { MidiInput } from '../devices/midi-in.ts'
 import type { Mixer } from '../engine/mixer.ts'
 import type { Slider } from '../ui/slider.ts'
-import { faderOf, type Fader } from './mappings.ts'
+import { faderOf, MASTER_VOLUME_CONTROLLER, type Fader } from './mappings.ts'
 
 // The speed fader snaps to the nearest eighth (0, ±1/8, ±1/4, ±3/8 ... ±2) when it lands near one, so
 // exact musical speeds can be hit despite MIDI's coarse 128 steps.
@@ -15,7 +15,7 @@ export function snapSpeed(speed: number) {
 }
 
 // Moves a slider to a MIDI controller value, 0-127 spread across its range.
-function faderFromMidi(slider: Slider, fader: Fader, value: number) {
+function faderFromMidi(slider: Slider, value: number, fader?: Fader) {
   const min = Number(slider.input.min)
   const mapped = min + (value / 127) * (Number(slider.input.max) - min)
   return fader === 'speed' ? snapSpeed(mapped) : mapped
@@ -23,7 +23,7 @@ function faderFromMidi(slider: Slider, fader: Fader, value: number) {
 
 // Runs the MIDI mapping (see mappings.ts). Controllers move the on-screen sliders, so their readouts and
 // saved values follow.
-export function setupMidiMap(input: MidiInput, mixer: Mixer, faders: Record<Fader, Slider>[]) {
+export function setupMidiMap(input: MidiInput, mixer: Mixer, faders: Record<Fader, Slider>[], masterVolume: Slider) {
   input.onMessage((data) => {
     if (data.length < 3) return
     // Pitch bend down adds friction to every spool (full bend holds them still); bend up speeds them slightly.
@@ -35,8 +35,12 @@ export function setupMidiMap(input: MidiInput, mixer: Mixer, faders: Record<Fade
     }
     const [status, controller, value] = data
     if ((status & 0xf0) !== 0xb0) return
+    if (controller === MASTER_VOLUME_CONTROLLER) {
+      masterVolume.set(faderFromMidi(masterVolume, value))
+      return
+    }
     const target = faderOf(controller)
     const slider = target && faders[target.deck]?.[target.fader]
-    if (target && slider) slider.set(faderFromMidi(slider, target.fader, value))
+    if (target && slider) slider.set(faderFromMidi(slider, value, target.fader))
   })
 }

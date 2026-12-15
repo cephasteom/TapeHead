@@ -1,4 +1,4 @@
-/* The Files / Controls / Routing toggles and the panels they open, and the master Routing section. */
+/* The Files / Controls / Routing toggles and the panels they open. */
 
 .toggles {
   display: flex;
@@ -10,25 +10,14 @@
   border: none;
   background: none;
   font: inherit;
-  color: inherit;
-}
-
-.settings summary,
-.toggle {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   color: var(--nickel);
   cursor: pointer;
-  list-style: none;
   user-select: none;
 }
 
-.settings summary::-webkit-details-marker {
-  display: none;
-}
-
-.settings summary::before,
 .toggle::before {
   content: '';
   width: 0.75rem;
@@ -40,21 +29,16 @@
   transition: transform 0.15s;
 }
 
-.settings[open] summary::before,
 .toggle[aria-expanded='true']::before {
   transform: none;
 }
 
-.settings summary:hover,
-.settings summary:focus-visible,
 .toggle:hover,
 .toggle:focus-visible {
   color: var(--color-vite);
   outline: none;
 }
 
-.settings summary:hover::before,
-.settings summary:focus-visible::before,
 .toggle:hover::before,
 .toggle:focus-visible::before {
   background: var(--color-vite);
@@ -91,27 +75,7 @@
   margin-top: 0;
 }
 
-/* Grow and shrink the settings smoothly. interpolate-size lets block-size animate to and from auto;
-   browsers without it simply open and close at once. */
-.settings {
-  interpolate-size: allow-keywords;
-}
-
-.settings::details-content {
-  block-size: 0;
-  overflow: hidden;
-  transition:
-    block-size 0.3s ease,
-    content-visibility 0.3s allow-discrete;
-}
-
-.settings[open]::details-content {
-  block-size: auto;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .settings::details-content,
-  .settings summary::before,
   .toggle::before,
   .toggle-panel {
     transition: none;

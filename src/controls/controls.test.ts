@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { keys } from '../settings.ts'
-import { deckKeyLabel, faderController, faderOf, masterKeyLabel, panelKeyLabel } from './mappings.ts'
+import { deckKeyLabel, faderController, faderOf, MASTER_VOLUME_CONTROLLER, masterKeyLabel, panelKeyLabel } from './mappings.ts'
 
 describe('mappings', () => {
   it('maps Volume to CC1-3 and the other faders from CC4, deck by deck', () => {
@@ -19,6 +19,8 @@ describe('mappings', () => {
     expect(faderController(2, 'tape')).toBe(12)
     expect(faderOf(15)).toEqual({ deck: 2, fader: 'smoothing' })
     expect(faderOf(16)).toBeUndefined()
+    expect(MASTER_VOLUME_CONTROLLER).toBe(0)
+    expect(faderOf(0)).toBeUndefined()
   })
   it('labels the keys', () => {
     expect(deckKeyLabel('play', 0)).toBe('Key: 3')
@@ -55,5 +57,8 @@ describe('setting keys', () => {
     expect(keys.fileVolume(1, 'midi', 'b.mid')).toBe('volume:deck2:midi:b.mid')
     expect(keys.slider('speed', 2)).toBe('slider:speed:3')
     expect(keys.fileVolume(2, 'audio', 'c.wav')).toBe('volume:deck3:audio:c.wav')
+    expect(keys.slider('master-volume')).toBe('slider:master-volume')
+    expect(keys.deviceSettingsOpen).toBe('device-settings:open')
+    expect(keys.masterOpenPanel).toBe('master-open-panel')
   })
 })

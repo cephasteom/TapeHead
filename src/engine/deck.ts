@@ -55,6 +55,8 @@ export interface Deck {
   // Cuts every band (muting the deck), or lets every band through.
   setMuted(muted: boolean): void
   setVolume(volume: number): void
+  // The mixer's Volume, which scales the deck's own.
+  setMasterVolume(volume: number): void
   // Whether the deck is in use; a deck out of use is silent, whatever its volume.
   setInUse(inUse: boolean): void
   // Whether a band (see audio/player.ts) is let through; every band is, to start with.
@@ -99,6 +101,7 @@ export function createDeck(): Deck {
   let playing = false
   let wind: Wind = 0
   let volume = 1
+  let masterVolume = 1
   let inUse = true
   const bands: Record<Band, boolean> = { lo: true, mid: true, hi: true }
   // The Smooth slider also slows the band sweeps (and the mute fade that goes with them).
@@ -106,7 +109,7 @@ export function createDeck(): Deck {
   const isMuted = () => BANDS.every((band) => !bands[band])
 
   const applyLevel = (fade?: number) => {
-    const level = isMuted() || !inUse ? 0 : volume
+    const level = isMuted() || !inUse ? 0 : volume * masterVolume
     audio.setMasterVolume(level, fade)
     midiOutput.setMasterVolume(level)
   }
@@ -207,6 +210,10 @@ export function createDeck(): Deck {
     setMuted: (muted) => setBands([...BANDS], !muted),
     setVolume(value) {
       volume = value
+      applyLevel()
+    },
+    setMasterVolume(value) {
+      masterVolume = value
       applyLevel()
     },
     setInUse(value) {

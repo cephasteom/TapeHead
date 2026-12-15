@@ -18,8 +18,11 @@ export const keys = {
   openPanel: (deck: number) => `open-panel${deckSuffix(deck)}`,
   // One file's volume within its deck.
   fileVolume: (deck: number, slot: Slot, fileName: string) => `volume:${deckFilePrefix(deck)}${slot}:${fileName}`,
-  // Whether the master Routing section is expanded.
+  // Whether the master Routing section was expanded, from before it shared a space with master Controls; read
+  // only to open Routing on the first visit since.
   deviceSettingsOpen: 'device-settings:open',
+  // Which of the master Controls and Routing panels is open.
+  masterOpenPanel: 'master-open-panel',
   // How many decks are in use.
   deckCount: 'deck-count',
 }
