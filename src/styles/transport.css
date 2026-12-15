@@ -73,6 +73,11 @@
   background: var(--color-electric);
 }
 
+/* A band is outlined while it plays, and plain once cut. */
+.transport .band[aria-pressed='true'] {
+  border-color: var(--color-electric);
+}
+
 /* Mute is filled while muted. */
 .transport .mute[aria-pressed='true'] {
   border-color: var(--color-electric);

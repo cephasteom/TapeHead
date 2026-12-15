@@ -1,10 +1,11 @@
 import { runDeckCommand, COMMANDS } from '../controls/commands.ts'
 import { controllerLabel, deckKeyLabel, faderController, panelKeyLabel, type Fader, type Panel } from '../controls/mappings.ts'
 import type { DeckFiles } from '../deck-files.ts'
+import { BANDS } from '../engine/audio/player.ts'
 import type { Deck } from '../engine/deck.ts'
 import { keys, setting } from '../settings.ts'
 import { mountFileList } from './file-list.ts'
-import { icon, showMuteButton, showPlayIcon, showWindButton } from './icons.ts'
+import { icon, showBandButton, showMuteButton, showPlayIcon, showWindButton } from './icons.ts'
 import { mountMidiOutputSelects } from './routing.ts'
 import { bindSlider, type Slider } from './slider.ts'
 import { mountSpoolView } from './spool-view.ts'
@@ -35,7 +36,12 @@ export function mountDeckView(container: HTMLElement, deck: Deck, files: DeckFil
     <button class="rewind" type="button" aria-label="Rewind" data-tip="Rewind" aria-pressed="false" ${map('rewind')}>${icon('rewind')}</button>
     <button class="play" type="button" aria-label="Play" data-tip="Play" ${map('play')}>${icon('play')}</button>
     <button class="fast-forward" type="button" aria-label="Fast forward" data-tip="Fast forward" aria-pressed="false" ${map('fast-forward')}>${icon('fast-forward')}</button>
+  </div>
+  <div class="transport band-controls">
     <button class="mute" type="button" aria-label="Mute" data-tip="Mute" aria-pressed="false" ${map('mute')}>${icon('sound')}</button>
+    <button class="lo band" type="button" aria-pressed="true" ${map('lo')}>Lo</button>
+    <button class="mid band" type="button" aria-pressed="true" ${map('mid')}>Mid</button>
+    <button class="hi band" type="button" aria-pressed="true" ${map('hi')}>Hi</button>
   </div>
   <div class="transport loop-controls">
     <button class="loop" type="button" aria-pressed="false" data-tip="Loop" ${map('loop')}>Loop</button>
@@ -123,8 +129,10 @@ export function mountDeckView(container: HTMLElement, deck: Deck, files: DeckFil
     loop.classList.toggle('set', deck.hasLoop())
     el<HTMLButtonElement>('.clear-loop').disabled = !deck.isMarkingLoop() && !deck.hasLoop()
     showMuteButton(el('.mute'), deck.isMuted())
+    for (const band of BANDS) showBandButton(el(`.${band}`), band, deck.isBandOn(band))
   }
   deck.onChange(showState)
+  showState()
 
   mountFileList(el('.files'), container, el<HTMLInputElement>('.file-input'), files, deck, index)
 

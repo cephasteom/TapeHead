@@ -1,8 +1,9 @@
 import { COMMANDS, runMasterCommand, type Command } from '../controls/commands.ts'
 import { controllerLabel, CROSSFADE_CONTROLLER, masterKeyLabel } from '../controls/mappings.ts'
+import { BANDS } from '../engine/audio/player.ts'
 import type { Mixer } from '../engine/mixer.ts'
 import { keys, setting } from '../settings.ts'
-import { icon, showMuteButton, showPlayIcon, showWindButton } from './icons.ts'
+import { icon, showBandButton, showMuteButton, showPlayIcon, showWindButton } from './icons.ts'
 import { bindSlider, type Slider } from './slider.ts'
 
 export interface MasterView {
@@ -23,7 +24,12 @@ export function mountMasterView(container: HTMLElement, mixer: Mixer): MasterVie
     <button id="master-rewind" type="button" aria-label="Rewind" data-tip="Rewind" aria-pressed="false" ${map('rewind')}>${icon('rewind')}</button>
     <button id="master-play" type="button" aria-label="Play" data-tip="Play" ${map('play')}>${icon('play')}</button>
     <button id="master-fast-forward" type="button" aria-label="Fast forward" data-tip="Fast forward" aria-pressed="false" ${map('fast-forward')}>${icon('fast-forward')}</button>
+  </div>
+  <div class="transport band-controls">
     <button id="master-mute" class="mute" type="button" aria-label="Mute" data-tip="Mute every reel" aria-pressed="false" ${map('mute')}>${icon('sound')}</button>
+    <button id="master-lo" class="band" type="button" aria-pressed="true" ${map('lo')}>Lo</button>
+    <button id="master-mid" class="band" type="button" aria-pressed="true" ${map('mid')}>Mid</button>
+    <button id="master-hi" class="band" type="button" aria-pressed="true" ${map('hi')}>Hi</button>
   </div>
   <div class="transport loop-controls">
     <button id="master-loop" class="loop" type="button" aria-pressed="false" data-tip="Loop every reel" ${map('loop')}>Loop</button>
@@ -46,7 +52,7 @@ export function mountMasterView(container: HTMLElement, mixer: Mixer): MasterVie
 
   for (const command of COMMANDS) el(`master-${command}`).addEventListener('click', () => runMasterCommand(mixer, command))
   // Each button reads as on when every deck agrees; Play reads Pause while any deck plays.
-  mixer.onChange(() => {
+  const showState = () => {
     showPlayIcon(el('master-play'), mixer.isAnyPlaying())
     showWindButton(el('master-rewind'), -mixer.getWind())
     showWindButton(el('master-fast-forward'), mixer.getWind())
@@ -57,7 +63,10 @@ export function mountMasterView(container: HTMLElement, mixer: Mixer): MasterVie
     const mute = el('master-mute')
     showMuteButton(mute, mixer.isMuted())
     mute.dataset.tip = mixer.isMuted() ? 'Unmute every reel' : 'Mute every reel'
-  })
+    for (const band of BANDS) showBandButton(el(`master-${band}`), band, mixer.isBandOn(band), ' on every reel')
+  }
+  mixer.onChange(showState)
+  showState()
 
   // Remember whether Routing is expanded; it starts collapsed.
   const details = el<HTMLDetailsElement>('device-settings')

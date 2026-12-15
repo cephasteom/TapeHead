@@ -14,7 +14,7 @@ import { setupTooltips } from './ui/tooltip.ts'
 
 // Wires the app together: engine/ plays the decks, ui/ draws them, controls/ maps keys and MIDI onto them.
 
-const DECK_COUNT = 2
+const DECK_COUNT = 3
 
 const app = document.querySelector<HTMLDivElement>('#app')!
 app.innerHTML = `
@@ -29,6 +29,8 @@ app.innerHTML = `
 <section id="bottom-left" class="panel"></section>
 ${'<section class="panel deck"></section>'.repeat(DECK_COUNT)}
 `
+// The layout gives each deck a column (see styles/base.css).
+app.style.setProperty('--deck-count', String(DECK_COUNT))
 
 const decks = Array.from({ length: DECK_COUNT }, () => createDeck())
 const mixer = createMixer(decks)

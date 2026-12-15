@@ -2,6 +2,11 @@ import workletUrl from './scrub-worklet.ts?worker&url'
 import type { ScrubMessage } from './scrub-worklet.ts'
 import { tapeCharacter } from './tape/character.ts'
 
+// The bands a deck's sound is split into; each can be switched off. Lo off cuts the lows, Hi off cuts the
+// highs, and Mid off scoops a wide dip out of the middle.
+export const BANDS = ['lo', 'mid', 'hi'] as const
+export type Band = (typeof BANDS)[number]
+
 export interface AudioPlayer {
   // Playback speed: 1 is normal, negative plays backwards.
   setRate(rate: number): void
@@ -26,10 +31,23 @@ export interface AudioPlayer {
   setMasterVolume(volume: number, fade?: number): void
   // How much tape sound, 0 (clean) to 1, moving through tape characters on the way (see tape/character.ts).
   setTape(amount: number): void
+  // Lets a band through (on) or cuts it (off), sweeping the filter there rather than jumping, which would click.
+  setBand(band: Band, on: boolean): void
 }
 
 // Seconds over which a level change from a slider (volume, crossfader) is smoothed.
 const SLIDER_FADE = 0.015
+
+// The band filters. Lo off is a steep high-pass, Hi off a steep low-pass (each two 12dB/octave stages);
+// on, they sweep out to the edges of hearing, where they pass everything. Mid off is a wide, deep dip.
+const LO_CUT_HZ = 250
+const LO_OPEN_HZ = 10
+const HI_CUT_HZ = 2500
+const MID_HZ = 1000
+const MID_Q = 0.4
+const MID_CUT_DB = -30
+// Time constant (seconds) of the sweep when a band switches.
+const BAND_SWEEP = 0.03
 
 // Mixes the files on one playhead in an AudioWorklet (scrub-worklet.ts), played at whatever rate it is given.
 export function createAudioPlayer(): AudioPlayer {
@@ -42,21 +60,52 @@ export function createAudioPlayer(): AudioPlayer {
   let masterVolume = 1
   let tape = 0
   let master: GainNode | undefined
+  const bands: Record<Band, boolean> = { lo: true, mid: true, hi: true }
+  let filters: { lo: BiquadFilterNode[]; mid: BiquadFilterNode[]; hi: BiquadFilterNode[] } | undefined
   let routing: { splitter: ChannelSplitterNode; merger: ChannelMergerNode } | undefined
 
-  // Wires the worklet to the destination through a merger so it can land on any one channel.
+  // Where each band's filters sit when the band is on or off.
+  const applyBand = (band: Band, fade = BAND_SWEEP) => {
+    if (!context || !filters) return
+    const on = bands[band]
+    for (const filter of filters[band]) {
+      const param = band === 'mid' ? filter.gain : filter.frequency
+      const target =
+        band === 'lo' ? (on ? LO_OPEN_HZ : LO_CUT_HZ)
+        : band === 'hi' ? (on ? context.sampleRate / 2 : HI_CUT_HZ)
+        : on ? 0 : MID_CUT_DB
+      param.cancelScheduledValues(context.currentTime)
+      param.setTargetAtTime(target, context.currentTime, fade)
+    }
+  }
+
+  // The last node before the output routing: the worklet, then the master gain, then the band filters.
+  let chainEnd: AudioNode | undefined
+  const buildChain = (context: AudioContext, node: AudioWorkletNode, master: GainNode) => {
+    const pair = (type: BiquadFilterType) => [0, 1].map(() => new BiquadFilterNode(context, { type, Q: Math.SQRT1_2 }))
+    filters = {
+      lo: pair('highpass'),
+      mid: [new BiquadFilterNode(context, { type: 'peaking', frequency: MID_HZ, Q: MID_Q })],
+      hi: pair('lowpass'),
+    }
+    const chain: AudioNode[] = [node, master, ...filters.lo, ...filters.mid, ...filters.hi]
+    for (let i = 1; i < chain.length; i++) chain[i - 1].connect(chain[i])
+    chainEnd = chain[chain.length - 1]
+    // Start where the bands already are, without sweeping in.
+    for (const band of BANDS) applyBand(band, 0.001)
+  }
+
+  // Wires the end of the chain to the destination through a merger so it can land on any one channel.
   const route = () => {
-    if (!context || !node || !master) return
-    node.disconnect()
-    master.disconnect()
+    if (!context || !chainEnd) return
+    chainEnd.disconnect()
     routing?.merger.disconnect()
     const count = Math.max(2, context.destination.maxChannelCount)
     context.destination.channelCount = count
     context.destination.channelInterpretation = 'discrete'
     const splitter = context.createChannelSplitter(2)
     const merger = context.createChannelMerger(count)
-    node.connect(master)
-    master.connect(splitter)
+    chainEnd.connect(splitter)
     for (let i = 0; i < 2; i++) {
       splitter.connect(merger, i, channel === undefined ? i : Math.min(channel, count - 1))
     }
@@ -76,6 +125,7 @@ export function createAudioPlayer(): AudioPlayer {
       node = new AudioWorkletNode(context, 'scrub', { outputChannelCount: [2] })
       send({ tape: tapeCharacter(tape) })
       master = new GainNode(context, { gain: masterVolume })
+      buildChain(context, node, master)
       route()
     })())
 
@@ -107,6 +157,10 @@ export function createAudioPlayer(): AudioPlayer {
     setTape(amount) {
       tape = amount
       send({ tape: tapeCharacter(tape) })
+    },
+    setBand(band, on) {
+      bands[band] = on
+      applyBand(band)
     },
     setChannel(next) {
       channel = next

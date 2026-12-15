@@ -42,8 +42,9 @@ export function setupKeyboard(
     }
     const mapped = keyCommands.get(event.code)
     if (!mapped) return
+    if (!event.shiftKey) runDeckCommand(decks[mapped.deck], mapped.command)
+    else if (mapped.deck === 0) runMasterCommand(mixer, mapped.command)
+    else return
     event.preventDefault()
-    if (event.shiftKey) runMasterCommand(mixer, mapped.command)
-    else runDeckCommand(decks[mapped.deck], mapped.command)
   })
 }

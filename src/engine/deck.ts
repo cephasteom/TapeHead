@@ -1,4 +1,4 @@
-import { createAudioPlayer, type AudioPlayer } from './audio/player.ts'
+import { BANDS, createAudioPlayer, type AudioPlayer, type Band } from './audio/player.ts'
 import { createLoopRegion } from './loop-region.ts'
 import { createMidiPlayer, type MidiPlayer } from './midi/player.ts'
 import { createMidiOutput, type MidiOutput } from '../devices/midi-out.ts'
@@ -17,7 +17,8 @@ export interface Deck {
   readonly audio: AudioPlayer
   readonly midi: MidiPlayer
   readonly midiOutput: MidiOutput
-  // Calls `listener` whenever the deck starts or stops playing or winding, its loop changes or it is muted.
+  // Calls `listener` whenever the deck starts or stops playing or winding, its loop changes, it is muted or a
+  // band is switched.
   onChange(listener: () => void): void
   // Once a frame: moves the spool and plays what it passes.
   tick(now: number, dt: number): void
@@ -48,12 +49,17 @@ export interface Deck {
   toggleLoop(): void
   clearLoop(): void
 
+  // Muted is every band cut: the deck is then silent, without touching its volume.
   isMuted(): boolean
-  // Silences the deck without touching its volume.
+  // Cuts every band (muting the deck), or lets every band through.
   setMuted(muted: boolean): void
   setVolume(volume: number): void
   // Scales the deck's level on top of its volume; the master crossfader sets it.
   setCrossfadeGain(gain: number): void
+  // Whether a band (see audio/player.ts) is let through; every band is, to start with.
+  isBandOn(band: Band): boolean
+  // Lets a band through or cuts it. Cutting the last band mutes the deck; letting one back in unmutes it.
+  setBand(band: Band, on: boolean): void
 
   setSpeed(speed: number): void
   setFlutter(flutter: number): void
@@ -91,14 +97,26 @@ export function createDeck(): Deck {
 
   let playing = false
   let wind: Wind = 0
-  let muted = false
   let volume = 1
   let crossfadeGain = 1
+  const bands: Record<Band, boolean> = { lo: true, mid: true, hi: true }
+  const isMuted = () => BANDS.every((band) => !bands[band])
 
   const applyLevel = (fade?: number) => {
-    const level = muted ? 0 : volume * crossfadeGain
+    const level = isMuted() ? 0 : volume * crossfadeGain
     audio.setMasterVolume(level, fade)
     midiOutput.setMasterVolume(level)
+  }
+
+  // Switches bands, fading the level when that mutes or unmutes the deck, as the filters alone can't silence it.
+  const setBands = (switched: Band[], on: boolean) => {
+    const wasMuted = isMuted()
+    for (const band of switched) {
+      bands[band] = on
+      audio.setBand(band, on)
+    }
+    if (isMuted() !== wasMuted) applyLevel(MUTE_FADE)
+    changed()
   }
 
   const setPlaying = (value: boolean) => {
@@ -179,12 +197,8 @@ export function createDeck(): Deck {
     toggleLoop: () => (loop.isMarking() ? markLoopEnd() : markLoopStart()),
     clearLoop,
 
-    isMuted: () => muted,
-    setMuted(value) {
-      muted = value
-      applyLevel(MUTE_FADE)
-      changed()
-    },
+    isMuted,
+    setMuted: (muted) => setBands([...BANDS], !muted),
     setVolume(value) {
       volume = value
       applyLevel()
@@ -193,6 +207,8 @@ export function createDeck(): Deck {
       crossfadeGain = gain
       applyLevel()
     },
+    isBandOn: (band) => bands[band],
+    setBand: (band, on) => setBands([band], on),
 
     setSpeed: motor.setSpeed,
     setFlutter: motor.setFlutter,

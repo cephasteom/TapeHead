@@ -1,3 +1,4 @@
+import type { Band } from './audio/player.ts'
 import type { Deck } from './deck.ts'
 import { nextWind, type Wind } from './motor.ts'
 
@@ -26,11 +27,24 @@ export interface Mixer {
   isMuted(): boolean
   // Mutes every deck, or unmutes them all once every one is muted.
   toggleMuted(): void
-  // From -1 (first deck only) to 1 (second deck only). At 0 both play at full volume; moving towards one
-  // side fades the other deck out, leaving the near deck untouched.
+  // Whether every deck lets a band through.
+  isBandOn(band: Band): boolean
+  // Cuts a band on every deck, or lets it through on them all once every one cuts it.
+  toggleBand(band: Band): void
+  // From -1 (first deck only) to 1 (last deck only). The decks sit evenly along the fader, from the first
+  // at -1 to the last at 1. At 0 every deck plays at full volume; moving towards one end fades out the decks
+  // on the far side of the centre and those between, leaving the decks on the near side untouched.
   setCrossfade(value: number): void
   // A pitch bend, -1 to 1, applied to every deck.
   setBend(bend: number): void
+}
+
+// A deck's level for a crossfader `value` (-1 to 1). Each deck plays at full volume from its own place on
+// the fader to the centre, and fades out linearly beyond that, reaching silence a full half-fader away.
+export function crossfadeGain(value: number, deck: number, deckCount: number) {
+  const place = deckCount < 2 ? 0 : -1 + (2 * deck) / (deckCount - 1)
+  const beyond = Math.max(0, Math.min(place, 0) - value, value - Math.max(place, 0))
+  return Math.max(0, 1 - beyond)
 }
 
 export function createMixer(decks: Deck[]): Mixer {
@@ -71,9 +85,13 @@ export function createMixer(decks: Deck[]): Mixer {
       const muting = !isMuted()
       for (const deck of decks) deck.setMuted(muting)
     },
+    isBandOn: (band) => decks.every((deck) => deck.isBandOn(band)),
+    toggleBand(band) {
+      const on = !decks.every((deck) => deck.isBandOn(band))
+      for (const deck of decks) deck.setBand(band, on)
+    },
     setCrossfade(value) {
-      decks[0].setCrossfadeGain(Math.min(1, 1 - value))
-      decks[1].setCrossfadeGain(Math.min(1, 1 + value))
+      decks.forEach((deck, i) => deck.setCrossfadeGain(crossfadeGain(value, i, decks.length)))
     },
     setBend: (bend) => decks.forEach((deck) => deck.setBend(bend)),
   }

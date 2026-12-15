@@ -1,11 +1,11 @@
 /* Narrow and short windows. Comes after the rules it overrides. */
 
-/* Too narrow for three columns: the intro and master controls take the full width above the two decks. */
-@media (max-width: 64rem) {
+/* Too narrow for the intro beside the decks: the intro and master controls take the full width above them. */
+@media (max-width: 85rem) {
   #app {
     height: auto;
     max-height: none;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--deck-count, 2), minmax(0, 1fr));
     grid-template-rows: none;
   }
 
@@ -23,6 +23,13 @@
     flex: none;
     aspect-ratio: 1;
     max-height: 24rem;
+  }
+}
+
+/* Too narrow for every deck side by side: two to a row. */
+@media (max-width: 64rem) {
+  #app {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

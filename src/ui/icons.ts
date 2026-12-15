@@ -36,3 +36,12 @@ export function showMuteButton(button: HTMLElement, muted: boolean) {
   button.setAttribute('aria-pressed', String(muted))
   button.dataset.tip = muted ? 'Unmute' : 'Mute'
 }
+
+const BAND_NAMES = { lo: 'lows', mid: 'mids', hi: 'highs' } as const
+
+// Shows a band button as on (letting its band through) or off (cutting it); `where` ends the tooltip, as
+// in ' on every reel'.
+export function showBandButton(button: HTMLElement, band: keyof typeof BAND_NAMES, on: boolean, where = '') {
+  button.setAttribute('aria-pressed', String(on))
+  button.dataset.tip = `${on ? 'Cut' : 'Bring back'} the ${BAND_NAMES[band]}${where}`
+}
