@@ -22,8 +22,9 @@ export interface AudioPlayer {
   clearLoop(): void
   // Switches output device ('' is the default) and returns how many channels it offers.
   setDevice(deviceId: string): Promise<number>
-  // Sends the sound to one output channel (0-based), or to the first two as stereo when undefined.
-  setChannel(channel: number | undefined): void
+  // Sends the sound to output channel `first` (0-based) alone, mixed to mono, or with `stereo` to the pair
+  // starting there (`first` and `first + 1`). Channels the device lacks fall back to the first pair.
+  setChannel(first: number, stereo: boolean): void
   // Scales one file's level; 1 is unchanged. Applies to the file whenever it is added.
   setVolume(id: string, volume: number): void
   // Scales the level of every file together, on top of each file's own volume; 1 is unchanged.
@@ -32,10 +33,11 @@ export interface AudioPlayer {
   // How much tape sound, 0 (clean) to 1, moving through tape characters on the way (see tape/character.ts).
   setTape(amount: number): void
   // Lets a band through (on) or cuts it (off), sweeping the filter there rather than jumping, which would click.
-  setBand(band: Band, on: boolean): void
+  // `sweep` is the sweep's time constant in seconds; it is never shorter than the default, which avoids the click.
+  setBand(band: Band, on: boolean, sweep?: number): void
 }
 
-// Seconds over which a level change from a slider (volume, crossfader) is smoothed.
+// Seconds over which a level change from a slider (volume) is smoothed.
 const SLIDER_FADE = 0.015
 
 // The band filters. Lo off is a steep high-pass, Hi off a steep low-pass (each two 12dB/octave stages);
@@ -55,7 +57,7 @@ export function createAudioPlayer(): AudioPlayer {
   let node: AudioWorkletNode | undefined
   let ready: Promise<void> | undefined
   const wanted = new Set<string>()
-  let channel: number | undefined
+  let output = { first: 0, stereo: true }
   const volumes = new Map<string, number>()
   let masterVolume = 1
   let tape = 0
@@ -106,9 +108,10 @@ export function createAudioPlayer(): AudioPlayer {
     const splitter = context.createChannelSplitter(2)
     const merger = context.createChannelMerger(count)
     chainEnd.connect(splitter)
-    for (let i = 0; i < 2; i++) {
-      splitter.connect(merger, i, channel === undefined ? i : Math.min(channel, count - 1))
-    }
+    const fits = output.first + (output.stereo ? 1 : 0) < count
+    const first = fits ? output.first : 0
+    const stereo = fits ? output.stereo : true
+    for (let i = 0; i < 2; i++) splitter.connect(merger, i, stereo ? first + i : first)
     merger.connect(context.destination)
     routing = { splitter, merger }
   }
@@ -158,12 +161,12 @@ export function createAudioPlayer(): AudioPlayer {
       tape = amount
       send({ tape: tapeCharacter(tape) })
     },
-    setBand(band, on) {
+    setBand(band, on, sweep = BAND_SWEEP) {
       bands[band] = on
-      applyBand(band)
+      applyBand(band, Math.max(BAND_SWEEP, sweep))
     },
-    setChannel(next) {
-      channel = next
+    setChannel(first, stereo) {
+      output = { first, stereo }
       route()
     },
     async add(id, blob) {

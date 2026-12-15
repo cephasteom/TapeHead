@@ -6,7 +6,8 @@
 // A loop holds the playhead between two marked positions once it is inside them (as engine/loop-region.ts
 // does for the spool and MIDI). Over the last stretch before the loop's end it fades from the file there
 // into the file just before the loop's start, so when it wraps the sound carries straight on without a
-// click, in either direction.
+// click, in either direction. A loop marked while playing forwards ends right at the playhead, already past
+// that stretch, so the first wrap fades over the stretch just after the end instead, then jumps.
 // The mix then goes through the reel's tape (tape/tape.ts), whose sound follows the playback speed.
 
 import type { TapeParams } from './tape/character.ts'
@@ -59,6 +60,8 @@ class ScrubProcessor extends AudioWorkletProcessor {
   loopStart: number | undefined
   // Whether the playhead has been inside the loop since the last seek; only then does it hold it.
   engaged = false
+  // Whether the loop's end was just marked at the playhead, so its first wrap fades past the end (see above).
+  overrun = false
   smoothing = 1 - Math.exp(-1 / (RATE_SMOOTHING_SECONDS * sampleRate))
   // Created by the first tape message, which player.ts sends as soon as the worklet starts.
   tape: Tape | undefined
@@ -95,6 +98,7 @@ class ScrubProcessor extends AudioWorkletProcessor {
         if (end > start) {
           this.loop = { start, end }
           this.engaged = true
+          this.overrun = true
         }
       } else {
         this.loop = undefined
@@ -133,15 +137,23 @@ class ScrubProcessor extends AudioWorkletProcessor {
       let span = 0
       if (loop) {
         span = loop.end - loop.start
+        const fade = Math.min(crossfade, span / 2)
+        const past = this.position - loop.end
         const inside = this.position >= loop.start && this.position < loop.end
-        if (this.engaged && !inside) {
+        if (this.overrun && past >= 0 && past < fade) {
+          // Past the end, the file carries on as it fades into the same point a loop's length earlier.
+          const t = ((past / fade) * Math.PI) / 2
+          here = Math.cos(t)
+          back = Math.sin(t)
+        } else if (this.engaged && !inside) {
+          this.overrun = false
           this.position = loop.start + ((((this.position - loop.start) % span) + span) % span)
         } else if (inside) {
           this.engaged = true
+          this.overrun = false
         }
-        const fade = Math.min(crossfade, span / 2)
         const left = loop.end - this.position
-        if (this.engaged && fade > 0 && left < fade) {
+        if (back === 0 && this.engaged && fade > 0 && left >= 0 && left < fade) {
           // Equal power, so the level holds steady through the fade.
           const t = ((1 - left / fade) * Math.PI) / 2
           here = Math.cos(t)

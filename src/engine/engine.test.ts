@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { createLoopRegion } from './loop-region.ts'
-import { crossfadeGain } from './mixer.ts'
 import { createMotor } from './motor.ts'
 import { createSpool, START_ANGLE } from './spool.ts'
 
@@ -86,21 +85,5 @@ describe('Motor', () => {
     motor.setWind(2)
     motor.tick(100, 0.1)
     expect(spool.getTravel()).toBeCloseTo(0.1 * Math.PI * 4)
-  })
-})
-
-describe('crossfadeGain', () => {
-  const gains = (value: number, count: number) => Array.from({ length: count }, (_, i) => crossfadeGain(value, i, count))
-  it('fades two decks as it always has', () => {
-    expect(gains(0, 2)).toEqual([1, 1])
-    expect(gains(-1, 2)).toEqual([1, 0])
-    expect(gains(1, 2)).toEqual([0, 1])
-    expect(gains(0.25, 2)).toEqual([0.75, 1])
-  })
-  it('isolates the end decks at the ends with three decks, the middle one fading towards either', () => {
-    expect(gains(0, 3)).toEqual([1, 1, 1])
-    expect(gains(-1, 3)).toEqual([1, 0, 0])
-    expect(gains(1, 3)).toEqual([0, 0, 1])
-    expect(gains(-0.5, 3)).toEqual([1, 0.5, 0.5])
   })
 })

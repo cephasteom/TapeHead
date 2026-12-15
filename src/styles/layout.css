@@ -15,6 +15,15 @@
   gap: 1rem;
 }
 
+/* With one deck its own controls do what the master ones would, so the intro takes the whole left column. */
+#app.single-deck #left {
+  grid-row: 1 / span 2;
+}
+
+#app.single-deck #bottom-left {
+  display: none;
+}
+
 #bottom-left .transport {
   margin-bottom: 0.5rem;
 }
@@ -28,6 +37,46 @@
   min-height: 0;
   outline: 2px dashed transparent;
   outline-offset: -0.5rem;
+  /* For the + and - buttons in its top right. */
+  position: relative;
+}
+
+.deck[hidden] {
+  display: none;
+}
+
+/* Add a deck to the right of the last one, or remove it. */
+.deck-count {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  display: flex;
+  gap: 0.25rem;
+  z-index: 1;
+}
+
+.deck-count button {
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 2px solid var(--color-nickel);
+  border-radius: 999px;
+  background: var(--color-primary);
+  color: var(--color-white);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.deck-count button:hover,
+.deck-count button:focus-visible {
+  border-color: var(--color-vite);
+  outline: none;
+}
+
+.deck-count[hidden],
+.deck-count button[hidden] {
+  display: none;
 }
 
 .deck.dragging {

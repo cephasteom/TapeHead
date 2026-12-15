@@ -1,4 +1,3 @@
-import type { Deck } from '../engine/deck.ts'
 import type { Mixer } from '../engine/mixer.ts'
 import { COMMANDS, runDeckCommand, runMasterCommand, type Command } from './commands.ts'
 import { COMMAND_KEYS, PANEL_KEYS, PANELS, type Panel } from './mappings.ts'
@@ -8,10 +7,9 @@ for (const command of COMMANDS) COMMAND_KEYS[command].forEach((code, deck) => ke
 const keyPanels = new Map<string, { panel: Panel; deck: number }>()
 for (const panel of PANELS) PANEL_KEYS[panel].forEach((code, deck) => keyPanels.set(code, { panel, deck }))
 
-// Runs the keyboard mapping (see mappings.ts). `onEscape` lets go of focus and collapses whatever is open;
-// `togglePanel` opens or closes one of a deck's Files, Controls and Routing panels.
+// Runs the keyboard mapping (see mappings.ts) on the decks in use (`mixer.decks`). `onEscape` lets go of focus
+// and collapses whatever is open; `togglePanel` opens or closes one of a deck's Files, Controls and Routing panels.
 export function setupKeyboard(
-  decks: Deck[],
   mixer: Mixer,
   onEscape: () => void,
   togglePanel: (deck: number, panel: Panel) => void,
@@ -36,13 +34,15 @@ export function setupKeyboard(
     if (target instanceof HTMLElement && target.isContentEditable) return
     const panel = keyPanels.get(event.code)
     if (panel && !event.shiftKey) {
+      if (panel.deck >= mixer.decks.length) return
       event.preventDefault()
       togglePanel(panel.deck, panel.panel)
       return
     }
     const mapped = keyCommands.get(event.code)
     if (!mapped) return
-    if (!event.shiftKey) runDeckCommand(decks[mapped.deck], mapped.command)
+    const deck = mixer.decks[mapped.deck]
+    if (!event.shiftKey && deck) runDeckCommand(deck, mapped.command)
     else if (mapped.deck === 0) runMasterCommand(mixer, mapped.command)
     else return
     event.preventDefault()

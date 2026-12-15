@@ -26,18 +26,31 @@ export function mountAudioOutputSelects(deviceContainer: HTMLElement, routes: Au
   let applied: string | undefined
 
   const channels = routes.map(({ audio, channelContainer, deck }) => {
-    const select = renderSelect(channelContainer, 'Audio channel', 'audio-channel', [['Stereo', '']])
+    const select = renderSelect(channelContainer, 'Audio channel', 'audio-channel', [['1-2', '']])
     const saved = savedSelect(select, keys.select('audio-channel', deck))
-    const apply = () => audio.setChannel(select.value === '' ? undefined : Number(select.value))
+    // '' is the pair 1-2, 'p<n>' the pair starting at channel n (0-based), and '<n>' channel n alone.
+    // ('' and '<n>' are the values saved before pairs were offered, so they keep their meaning.)
+    const apply = () => {
+      const value = select.value
+      if (value === '') audio.setChannel(0, true)
+      else if (value.startsWith('p')) audio.setChannel(Number(value.slice(1)), true)
+      else audio.setChannel(Number(value), false)
+    }
     select.addEventListener('change', () => {
       saved.save()
       apply()
     })
-    // The channel choices depend on the device, so rebuild them and pick the saved one if it still fits.
+    // The channel choices depend on the device, so rebuild them and pick the saved one if it still fits,
+    // else 1-2. Each channel alone comes first, then the stereo pairs.
     const refresh = (count: number) => {
-      const choices: Choice[] = [['Stereo', '']]
-      for (let i = 0; i < count && count > 2; i++) choices.push([`${i + 1}`, `${i}`])
+      const choices: Choice[] = []
+      if (count > 2) {
+        for (let i = 0; i < count; i++) choices.push([`${i + 1}`, `${i}`])
+        for (let i = 0; i + 1 < count; i += 2) choices.push([`${i + 1}-${i + 2}`, i === 0 ? '' : `p${i}`])
+      } else choices.push(['1-2', ''])
+      const previous = select.value
       setChoices(select, saved, choices)
+      if (!saved.restore() && !choices.some(([, value]) => value === previous)) select.value = ''
       select.disabled = count <= 2
       apply()
     }

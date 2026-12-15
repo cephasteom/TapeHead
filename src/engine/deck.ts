@@ -4,6 +4,7 @@ import { createMidiPlayer, type MidiPlayer } from './midi/player.ts'
 import { createMidiOutput, type MidiOutput } from '../devices/midi-out.ts'
 import { BASE_REVOLUTIONS_PER_SECOND, createMotor, nextWind, type Wind } from './motor.ts'
 import { trackSpoolSpeed } from './speed.ts'
+import { smoothingSeconds } from './smoothing.ts'
 import { createSpool, type Spool } from './spool.ts'
 
 // A loop shorter than this (seconds of tape at speed 1) is taken as a slip and cleared instead.
@@ -54,8 +55,8 @@ export interface Deck {
   // Cuts every band (muting the deck), or lets every band through.
   setMuted(muted: boolean): void
   setVolume(volume: number): void
-  // Scales the deck's level on top of its volume; the master crossfader sets it.
-  setCrossfadeGain(gain: number): void
+  // Whether the deck is in use; a deck out of use is silent, whatever its volume.
+  setInUse(inUse: boolean): void
   // Whether a band (see audio/player.ts) is let through; every band is, to start with.
   isBandOn(band: Band): boolean
   // Lets a band through or cuts it. Cutting the last band mutes the deck; letting one back in unmutes it.
@@ -98,24 +99,29 @@ export function createDeck(): Deck {
   let playing = false
   let wind: Wind = 0
   let volume = 1
-  let crossfadeGain = 1
+  let inUse = true
   const bands: Record<Band, boolean> = { lo: true, mid: true, hi: true }
+  // The Smooth slider also slows the band sweeps (and the mute fade that goes with them).
+  let smoothing = 0
   const isMuted = () => BANDS.every((band) => !bands[band])
 
   const applyLevel = (fade?: number) => {
-    const level = isMuted() ? 0 : volume * crossfadeGain
+    const level = isMuted() || !inUse ? 0 : volume
     audio.setMasterVolume(level, fade)
     midiOutput.setMasterVolume(level)
   }
 
   // Switches bands, fading the level when that mutes or unmutes the deck, as the filters alone can't silence it.
+  // Both take as long as Smooth says: the sweep's time constant is its smoothing time, and the fade (whose
+  // length is about three time constants) lasts as long as the sweep.
   const setBands = (switched: Band[], on: boolean) => {
     const wasMuted = isMuted()
+    const sweep = smoothingSeconds(smoothing)
     for (const band of switched) {
       bands[band] = on
-      audio.setBand(band, on)
+      audio.setBand(band, on, sweep)
     }
-    if (isMuted() !== wasMuted) applyLevel(MUTE_FADE)
+    if (isMuted() !== wasMuted) applyLevel(Math.max(MUTE_FADE, 3 * sweep))
     changed()
   }
 
@@ -203,8 +209,8 @@ export function createDeck(): Deck {
       volume = value
       applyLevel()
     },
-    setCrossfadeGain(gain) {
-      crossfadeGain = gain
+    setInUse(value) {
+      inUse = value
       applyLevel()
     },
     isBandOn: (band) => bands[band],
@@ -213,6 +219,7 @@ export function createDeck(): Deck {
     setSpeed: motor.setSpeed,
     setFlutter: motor.setFlutter,
     setSmoothing(value) {
+      smoothing = value
       motor.setSmoothing(value)
       spool.setSmoothing(value)
     },

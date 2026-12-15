@@ -1,17 +1,22 @@
 /* Narrow and short windows. Comes after the rules it overrides. */
 
-/* Too narrow for the intro beside the decks: the intro and master controls take the full width above them. */
-@media (max-width: 85rem) {
+/* Too narrow for the intro beside the decks (deck-count.ts sets .stacked): the intro and master controls take
+   the full width above them. */
+.stacked {
   #app {
     height: auto;
     max-height: none;
-    grid-template-columns: repeat(var(--deck-count, 2), minmax(0, 1fr));
+    grid-template-columns: repeat(var(--deck-count), minmax(0, 1fr));
     grid-template-rows: none;
   }
 
   #left,
   #bottom-left {
     grid-area: auto / 1 / auto / -1;
+  }
+
+  #app.single-deck #left {
+    grid-row: auto;
   }
 
   .deck {
@@ -28,13 +33,17 @@
 
 /* Too narrow for every deck side by side: two to a row. */
 @media (max-width: 64rem) {
-  #app {
+  .stacked #app {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stacked #app.single-deck {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 768px) {
-  #app {
+  .stacked #app {
     grid-template-columns: 1fr;
   }
 }

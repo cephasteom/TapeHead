@@ -32,6 +32,9 @@
   --font-heading: "APK Protocol", sans-serif;
   --font-body: "Inter", system-ui, sans-serif;
   --max-height: 45rem;
+  /* deck-count.ts sets these from the number of decks in use. */
+  --deck-count: 3;
+  --max-width: 90rem;
 }
 
 * {
@@ -40,8 +43,7 @@
 
 body {
   margin: 0 auto;
-  /* A column for the intro and one per deck, each about 26rem wide. */
-  max-width: 106rem;
+  max-width: var(--max-width);
   min-height: 100vh;
   border-inline: 1px solid var(--color-nickel);
   display: flex;
@@ -59,17 +61,17 @@ body {
   margin: auto;
   border-block: 1px solid var(--color-nickel);
   display: grid;
-  /* main.ts sets --deck-count. The intro fills the left column above the master controls; each deck spans both rows. */
-  grid-template-columns: minmax(0, 1fr) repeat(var(--deck-count, 2), minmax(0, 1fr));
+  /* The intro fills the left column above the master controls; each deck spans both rows. */
+  grid-template-columns: minmax(0, 1fr) repeat(var(--deck-count), minmax(0, 1fr));
   grid-template-rows: minmax(0, 1fr) auto;
   gap: 1px;
   background: var(--color-nickel);
 }
 
-@media (max-width: 106rem) {
-  body {
-    border-inline: none;
-  }
+/* Once the page fills the window (deck-count.ts sets .fills-window), its side borders would sit on the
+   window's edges, so drop them. */
+.fills-window body {
+  border-inline: none;
 }
 
 @media (max-height: 45rem) {

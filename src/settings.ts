@@ -10,7 +10,7 @@ const deckSuffix = (deck: number) => (deck === 0 ? '' : `:${deck + 1}`)
 export const deckFilePrefix = (deck: number) => (deck === 0 ? '' : `deck${deck + 1}:`)
 
 export const keys = {
-  // A slider's value; `deck` is left out for sliders that aren't a deck's, such as the crossfader.
+  // A slider's value; `deck` is left out for sliders that aren't a deck's.
   slider: (name: string, deck?: number) => `slider:${name}${deck === undefined ? '' : deckSuffix(deck)}`,
   // A dropdown's choice; `deck` is left out for dropdowns that aren't a deck's.
   select: (name: string, deck?: number) => `select:${name}${deck === undefined ? '' : deckSuffix(deck)}`,
@@ -20,6 +20,8 @@ export const keys = {
   fileVolume: (deck: number, slot: Slot, fileName: string) => `volume:${deckFilePrefix(deck)}${slot}:${fileName}`,
   // Whether the master Routing section is expanded.
   deviceSettingsOpen: 'device-settings:open',
+  // How many decks are in use.
+  deckCount: 'deck-count',
 }
 
 export interface Setting {

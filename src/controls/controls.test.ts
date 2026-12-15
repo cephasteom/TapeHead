@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { keys } from '../settings.ts'
 import { deckKeyLabel, faderController, faderOf, masterKeyLabel, panelKeyLabel } from './mappings.ts'
-import { crossfadeFromMidi } from './midi-map.ts'
 
 describe('mappings', () => {
   it('maps Volume to CC1-3 and the other faders from CC4, deck by deck', () => {
@@ -38,11 +37,6 @@ describe('mappings', () => {
     expect(panelKeyLabel('routing', 1)).toBe('Key: M')
     expect(panelKeyLabel('routing', 2)).toBe('Key: /')
   })
-  it('snaps the crossfader to the centre', () => {
-    expect(crossfadeFromMidi(64)).toBe(0)
-    expect(crossfadeFromMidi(0)).toBe(-1)
-    expect(crossfadeFromMidi(127)).toBe(1)
-  })
 })
 
 // These must match what earlier versions stored, or visitors lose their settings.
@@ -52,7 +46,6 @@ describe('setting keys', () => {
     expect(keys.slider('speed', 1)).toBe('slider:speed:2')
     expect(keys.slider('tape', 0)).toBe('slider:tape')
     expect(keys.slider('tape', 1)).toBe('slider:tape:2')
-    expect(keys.slider('crossfade')).toBe('slider:crossfade')
     expect(keys.openPanel(0)).toBe('open-panel')
     expect(keys.openPanel(1)).toBe('open-panel:2')
     expect(keys.select('midi-out-device', 0)).toBe('select:midi-out-device')

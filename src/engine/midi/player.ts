@@ -12,7 +12,7 @@ export interface MidiPlayer {
   setSpeed(speed: number): void
   // Once a frame: moves the playhead `dt` seconds' worth at the current speed, playing the notes it passes.
   tick(dt: number): void
-  // Moves back to the start of the file.
+  // Moves back to the start of the file, sending all notes off and sustain pedal off first.
   reset(): void
   // Marks where a loop starts, at the playhead now; any loop already set is dropped.
   markLoopStart(): void
@@ -137,6 +137,11 @@ export function createMidiPlayer(output: MidiOutput): MidiPlayer {
     },
     reset() {
       releaseAll()
+      // Back to a clean slate on the output, whatever was sounding before: all notes off (123) and the
+      // sustain pedal up. The file's own controllers at the start are then sent again below.
+      output.controlChange(123, 0)
+      output.controlChange(64, 0)
+      sentControllers.set(64, 0)
       position = 0
       loop.disengage()
       if (song) sendControllers()

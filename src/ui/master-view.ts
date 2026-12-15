@@ -1,21 +1,19 @@
 import { COMMANDS, runMasterCommand, type Command } from '../controls/commands.ts'
-import { controllerLabel, CROSSFADE_CONTROLLER, masterKeyLabel } from '../controls/mappings.ts'
+import { masterKeyLabel } from '../controls/mappings.ts'
 import { BANDS } from '../engine/audio/player.ts'
 import type { Mixer } from '../engine/mixer.ts'
 import { keys, setting } from '../settings.ts'
 import { icon, showBandButton, showMuteButton, showPlayIcon, showWindButton } from './icons.ts'
-import { bindSlider, type Slider } from './slider.ts'
 
 export interface MasterView {
-  crossfade: Slider
   // Where the Routing dropdowns go.
   audioDeviceContainer: HTMLElement
   midiInDeviceContainer: HTMLElement
   midiInChannelContainer: HTMLElement
 }
 
-// Renders the master controls into `container`: transport and loop buttons that act on every deck, the
-// crossfader, and the Routing section.
+// Renders the master controls into `container`: transport and loop buttons that act on every deck, and the
+// Routing section.
 export function mountMasterView(container: HTMLElement, mixer: Mixer): MasterView {
   const map = (command: Command) => `data-mapping="${masterKeyLabel(command)}"`
   container.innerHTML = `
@@ -35,10 +33,6 @@ export function mountMasterView(container: HTMLElement, mixer: Mixer): MasterVie
     <button id="master-loop" class="loop" type="button" aria-pressed="false" data-tip="Loop every reel" ${map('loop')}>Loop</button>
     <button id="master-clear-loop" type="button" data-tip="Clear every loop" ${map('clear-loop')} disabled>Clear</button>
   </div>
-  <label class="control">
-    <span>Crossfade <output id="crossfade-value">0.00</output></span>
-    <input id="crossfade" type="range" min="-1" max="1" step="0.01" value="0" data-mapping="${controllerLabel(CROSSFADE_CONTROLLER)}" />
-  </label>
   <details class="settings" id="device-settings">
   <summary>Routing</summary>
   <div class="devices">
@@ -75,7 +69,6 @@ export function mountMasterView(container: HTMLElement, mixer: Mixer): MasterVie
   details.addEventListener('toggle', () => routingOpen.set(details.open ? '1' : '0'))
 
   return {
-    crossfade: bindSlider(el<HTMLInputElement>('crossfade'), el<HTMLOutputElement>('crossfade-value'), keys.slider('crossfade'), mixer.setCrossfade),
     audioDeviceContainer: el('audio-device'),
     midiInDeviceContainer: el('midi-in-device'),
     midiInChannelContainer: el('midi-in-channel'),
