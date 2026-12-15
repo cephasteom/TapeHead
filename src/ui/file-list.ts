@@ -4,9 +4,16 @@ import { keys } from '../settings.ts'
 import type { Slot } from '../storage.ts'
 import { bindSlider } from './slider.ts'
 
-// The Files box: lists a deck's files, each with its own volume, and takes more by drag and drop or, when
-// clicked, the file picker.
-export function mountFileList(filesEl: HTMLElement, input: HTMLInputElement, files: DeckFiles, deck: Deck, index: number) {
+// The Files box: lists a deck's files, each with its own volume, and takes more when dropped anywhere on
+// `dropZone` (the whole deck) or, when the box is clicked, from the file picker.
+export function mountFileList(
+  filesEl: HTMLElement,
+  dropZone: HTMLElement,
+  input: HTMLInputElement,
+  files: DeckFiles,
+  deck: Deck,
+  index: number,
+) {
   // A volume slider for one file, remembered by file name.
   const volumeControl = (slot: Slot, fileName: string) => {
     const label = document.createElement('label')
@@ -51,18 +58,25 @@ export function mountFileList(filesEl: HTMLElement, input: HTMLInputElement, fil
     await files.add(Array.from(input.files ?? []))
     input.value = ''
   })
-  filesEl.addEventListener('dragover', (e) => {
+  // Both the deck and its Files box light up while files are dragged over the deck.
+  const setDragging = (dragging: boolean) => {
+    dropZone.classList.toggle('dragging', dragging)
+    filesEl.classList.toggle('dragging', dragging)
+  }
+  dropZone.addEventListener('dragover', (e) => {
+    if (!e.dataTransfer?.types.includes('Files')) return
     if (files.isFull()) {
-      e.dataTransfer!.dropEffect = 'none'
+      e.dataTransfer.dropEffect = 'none'
       return
     }
-    filesEl.classList.add('dragging')
+    e.dataTransfer.dropEffect = 'copy'
+    setDragging(true)
   })
-  filesEl.addEventListener('dragleave', (e) => {
-    if (!filesEl.contains(e.relatedTarget as Node | null)) filesEl.classList.remove('dragging')
+  dropZone.addEventListener('dragleave', (e) => {
+    if (!dropZone.contains(e.relatedTarget as Node | null)) setDragging(false)
   })
-  filesEl.addEventListener('drop', (e) => {
-    filesEl.classList.remove('dragging')
+  dropZone.addEventListener('drop', (e) => {
+    setDragging(false)
     if (!files.isFull()) void files.add(Array.from(e.dataTransfer?.files ?? []))
   })
   // Clicking the box (away from its controls) browses for files, unless every type is full.

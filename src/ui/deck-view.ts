@@ -124,7 +124,7 @@ export function mountDeckView(container: HTMLElement, deck: Deck, files: DeckFil
   }
   deck.onChange(showState)
 
-  mountFileList(el('.files'), el<HTMLInputElement>('.file-input'), files, deck, index)
+  mountFileList(el('.files'), container, el<HTMLInputElement>('.file-input'), files, deck, index)
 
   const fader = (name: Fader, apply: (value: number) => void) =>
     bindSlider(el<HTMLInputElement>(`.${name}`), el<HTMLOutputElement>(`.${name}-value`), keys.slider(name, index), apply)

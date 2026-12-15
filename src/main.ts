@@ -22,7 +22,7 @@ app.innerHTML = `
   <small class="byline">// Cephas Teom</small>
   <h1>TapeHead</h1>
   <p>Play MIDI or audio on a tape deck, winding the reels by hand or by motor.</p>
-  <p>Drag and drop MIDI, WAV or MP3 files into the Files section below the reels, then adjust the tape's behaviour and colour in the Controls section.</p>
+  <p>Drag and drop MIDI, WAV or MP3 files onto a reel, then adjust the tape's behaviour and colour in the Controls section.</p>
 </section>
 <section id="bottom-left" class="panel"></section>
 ${'<section class="panel deck"></section>'.repeat(DECK_COUNT)}
@@ -54,7 +54,7 @@ setupKeyboard(decks, mixer, () => {
   for (const view of deckViews) view.closePanels()
 })
 
-// Dropping a file outside a files box would otherwise make the browser navigate to it.
+// Dropping a file outside a deck would otherwise make the browser navigate to it.
 document.addEventListener('dragover', (e) => e.preventDefault())
 document.addEventListener('drop', (e) => e.preventDefault())
 
