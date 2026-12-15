@@ -22,7 +22,9 @@ app.innerHTML = `
   <small class="byline">// Cephas Teom</small>
   <h1>TapeHead</h1>
   <p>Play MIDI or audio on a tape deck, winding the reels by hand or by motor.</p>
-  <p>Drag and drop MIDI, WAV or MP3 files onto a reel, then adjust the tape's behaviour and colour in the Controls section.</p>
+  <p>Create tape loops on the fly, on all reels or individually.</p>
+  <p>To begin, drag and drop MIDI, WAV or MP3 files onto a reel, then adjust the tape's behaviour and colour in the Controls section.</p>
+  <p>Hover over a button or slider to show its key/MIDI mapping.</p>
 </section>
 <section id="bottom-left" class="panel"></section>
 ${'<section class="panel deck"></section>'.repeat(DECK_COUNT)}
