@@ -1,5 +1,5 @@
 import { runDeckCommand, COMMANDS } from '../controls/commands.ts'
-import { controllerLabel, deckKeyLabel, faderController, type Fader } from '../controls/mappings.ts'
+import { controllerLabel, deckKeyLabel, faderController, panelKeyLabel, type Fader, type Panel } from '../controls/mappings.ts'
 import type { DeckFiles } from '../deck-files.ts'
 import type { Deck } from '../engine/deck.ts'
 import { keys, setting } from '../settings.ts'
@@ -16,6 +16,8 @@ export interface DeckView {
   audioChannelContainer: HTMLElement
   // Closes whichever of Files, Controls and Routing is open.
   closePanels(): void
+  // Opens one of them, or closes it if it is already open, as clicking its button does.
+  togglePanel(panel: Panel): void
 }
 
 // Renders one deck into `container`: its spool, transport, and the Files, Controls and Routing panels.
@@ -40,9 +42,9 @@ export function mountDeckView(container: HTMLElement, deck: Deck, files: DeckFil
     <button class="clear-loop" type="button" data-tip="Clear loop" ${map('clear-loop')} disabled>Clear</button>
   </div>
   <div class="toggles">
-    <button type="button" class="toggle" aria-controls="${id}-files-panel">Files</button>
-    <button type="button" class="toggle" aria-controls="${id}-controls-panel">Controls</button>
-    <button type="button" class="toggle" aria-controls="${id}-routing-panel">Routing</button>
+    <button type="button" class="toggle" aria-controls="${id}-files-panel" data-mapping="${panelKeyLabel('files', index)}">Files</button>
+    <button type="button" class="toggle" aria-controls="${id}-controls-panel" data-mapping="${panelKeyLabel('controls', index)}">Controls</button>
+    <button type="button" class="toggle" aria-controls="${id}-routing-panel" data-mapping="${panelKeyLabel('routing', index)}">Routing</button>
   </div>
   <div class="toggle-panel" id="${id}-files-panel">
   <div class="settings-body">
@@ -105,9 +107,9 @@ export function mountDeckView(container: HTMLElement, deck: Deck, files: DeckFil
     }
     openPanel.set(panel)
   }
-  for (const toggle of toggles) {
-    toggle.addEventListener('click', () => showPanel(toggle.getAttribute('aria-expanded') === 'true' ? '' : panelOf(toggle)))
-  }
+  const toggle = (toggle: HTMLButtonElement) =>
+    showPanel(toggle.getAttribute('aria-expanded') === 'true' ? '' : panelOf(toggle))
+  for (const button of toggles) button.addEventListener('click', () => toggle(button))
   showPanel(openPanel.get() ?? 'files-panel')
 
   // Transport: each button runs its command; the buttons then show the deck's state.
@@ -142,5 +144,6 @@ export function mountDeckView(container: HTMLElement, deck: Deck, files: DeckFil
     faders,
     audioChannelContainer: el('.audio-out-channel'),
     closePanels: () => showPanel(''),
+    togglePanel: (panel) => toggle(el<HTMLButtonElement>(`.toggle[aria-controls="${id}-${panel}-panel"]`)),
   }
 }

@@ -48,11 +48,16 @@ mountMidiInputSelects(midiInput, master.midiInDeviceContainer, master.midiInChan
 setupMidiMap(midiInput, mixer, master.crossfade, deckViews.map((view) => view.faders))
 
 // Escape lets go of focus and collapses every expandable area.
-setupKeyboard(decks, mixer, () => {
-  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-  document.querySelectorAll('details').forEach((details) => (details.open = false))
-  for (const view of deckViews) view.closePanels()
-})
+setupKeyboard(
+  decks,
+  mixer,
+  () => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    document.querySelectorAll('details').forEach((details) => (details.open = false))
+    for (const view of deckViews) view.closePanels()
+  },
+  (deck, panel) => deckViews[deck].togglePanel(panel),
+)
 
 // Dropping a file outside a deck would otherwise make the browser navigate to it.
 document.addEventListener('dragover', (e) => e.preventDefault())

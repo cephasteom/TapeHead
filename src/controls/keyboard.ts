@@ -1,13 +1,21 @@
 import type { Deck } from '../engine/deck.ts'
 import type { Mixer } from '../engine/mixer.ts'
 import { COMMANDS, runDeckCommand, runMasterCommand, type Command } from './commands.ts'
-import { COMMAND_KEYS } from './mappings.ts'
+import { COMMAND_KEYS, PANEL_KEYS, PANELS, type Panel } from './mappings.ts'
 
 const keyCommands = new Map<string, { command: Command; deck: number }>()
 for (const command of COMMANDS) COMMAND_KEYS[command].forEach((code, deck) => keyCommands.set(code, { command, deck }))
+const keyPanels = new Map<string, { panel: Panel; deck: number }>()
+for (const panel of PANELS) PANEL_KEYS[panel].forEach((code, deck) => keyPanels.set(code, { panel, deck }))
 
-// Runs the keyboard mapping (see mappings.ts). `onEscape` lets go of focus and collapses whatever is open.
-export function setupKeyboard(decks: Deck[], mixer: Mixer, onEscape: () => void) {
+// Runs the keyboard mapping (see mappings.ts). `onEscape` lets go of focus and collapses whatever is open;
+// `togglePanel` opens or closes one of a deck's Files, Controls and Routing panels.
+export function setupKeyboard(
+  decks: Deck[],
+  mixer: Mixer,
+  onEscape: () => void,
+  togglePanel: (deck: number, panel: Panel) => void,
+) {
   // An in-place value edit handles its own Escape (cancel) and stops it before it gets here.
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') onEscape()
@@ -26,6 +34,12 @@ export function setupKeyboard(decks: Deck[], mixer: Mixer, onEscape: () => void)
     const target = event.target
     if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement) return
     if (target instanceof HTMLElement && target.isContentEditable) return
+    const panel = keyPanels.get(event.code)
+    if (panel && !event.shiftKey) {
+      event.preventDefault()
+      togglePanel(panel.deck, panel.panel)
+      return
+    }
     const mapped = keyCommands.get(event.code)
     if (!mapped) return
     event.preventDefault()

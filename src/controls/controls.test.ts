@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { keys } from '../settings.ts'
-import { deckKeyLabel, faderController, faderOf, masterKeyLabel } from './mappings.ts'
+import { deckKeyLabel, faderController, faderOf, masterKeyLabel, panelKeyLabel } from './mappings.ts'
 import { crossfadeFromMidi } from './midi-map.ts'
 
 describe('mappings', () => {
@@ -23,6 +23,8 @@ describe('mappings', () => {
     expect(deckKeyLabel('clear-loop', 1)).toBe('Key: J')
     expect(masterKeyLabel('play')).toBe('Keys: Space, Shift+E, Shift+I')
     expect(masterKeyLabel('mute')).toBe('Keys: Shift+T, Shift+P')
+    expect(panelKeyLabel('files', 0)).toBe('Key: 1')
+    expect(panelKeyLabel('routing', 1)).toBe('Key: 6')
   })
   it('snaps the crossfader to the centre', () => {
     expect(crossfadeFromMidi(64)).toBe(0)

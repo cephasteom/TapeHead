@@ -15,6 +15,16 @@ export const COMMAND_KEYS: Record<Command, [reel1: string, reel2: string]> = {
   'clear-loop': ['KeyS', 'KeyJ'],
 }
 
+// The number row opens a deck's panels: 1-3 reel 1's Files, Controls and Routing, 4-6 reel 2's. Pressing
+// the key of the open panel closes it, as clicking its button does.
+export const PANELS = ['files', 'controls', 'routing'] as const
+export type Panel = (typeof PANELS)[number]
+export const PANEL_KEYS: Record<Panel, [reel1: string, reel2: string]> = {
+  files: ['Digit1', 'Digit4'],
+  controls: ['Digit2', 'Digit5'],
+  routing: ['Digit3', 'Digit6'],
+}
+
 // A deck's Controls faders, in the order they appear: Volume, then the faders that run in a block per reel.
 export const BLOCK_FADERS = ['tape', 'speed', 'flutter', 'smoothing'] as const
 export const FADERS = ['volume', ...BLOCK_FADERS] as const
@@ -44,8 +54,9 @@ export function faderOf(controller: number): { deck: number; fader: Fader } | un
 }
 
 // Hover text naming a control's mapping.
-const keyName = (code: string) => code.replace(/^Key/, '')
+const keyName = (code: string) => code.replace(/^(Key|Digit)/, '')
 export const deckKeyLabel = (command: Command, deck: number) => `Key: ${keyName(COMMAND_KEYS[command][deck])}`
+export const panelKeyLabel = (panel: Panel, deck: number) => `Key: ${keyName(PANEL_KEYS[panel][deck])}`
 export function masterKeyLabel(command: Command) {
   const keys = COMMAND_KEYS[command].map((code) => `Shift+${keyName(code)}`)
   if (command === 'play') keys.unshift('Space')
