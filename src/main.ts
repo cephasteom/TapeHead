@@ -21,7 +21,7 @@ const MAX_DECKS = 3
 const app = document.querySelector<HTMLDivElement>('#app')!
 app.innerHTML = `
 <section id="left" class="panel">
-  <small class="byline">// Cephas Teom</small>
+  <small class="byline">\\\\ CephasTeom</small>
   <h1>TapeHead</h1>
   <p>Play MIDI or audio on a tape deck and create loops on the fly.</p>
   <p>To begin, drag and drop MIDI, WAV or MP3 files onto a reel, then adjust the tape's behaviour and colour using the controls.</p>

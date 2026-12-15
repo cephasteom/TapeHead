@@ -1,7 +1,6 @@
 import type { Mixer } from '../engine/mixer.ts'
 import { keys, setting } from '../settings.ts'
 
-const DEFAULT_COUNT = 1
 // The page's widest (in rem) with 1, 2 and 3 decks...
 const MAX_WIDTHS = [50, 77.5, 90]
 // ...and how far below that the window can shrink before the intro stacks above the decks (85rem with 3 decks).
@@ -11,10 +10,12 @@ const MOBILE = '(max-width: 768px)'
 // ...and these (tablet) at most two, as a third would sit alone on a row below the other two.
 const TABLET = '(max-width: 64rem)'
 const TABLET_MAX = 2
+// Until a count is chosen, windows wider than tablet start with two decks, narrower ones with one.
+const DEFAULT_COUNT_WIDE = 2
 
 // The + and - buttons in the top right of the last deck in use: + puts the next deck in use to its right,
-// - takes that last deck out. The count is remembered, and starts at one deck. With a single deck the master
-// controls are hidden, as the deck's own do the same. The page's width, and the window widths at which it fills
+// - takes that last deck out. The count is remembered, and starts at two decks on a window wider than tablet, one
+// otherwise. With a single deck the master controls are hidden, as the deck's own do the same. The page's width, and the window widths at which it fills
 // the window and stacks, follow the number of decks. On mobile there is only ever the first deck, and on tablet
 // at most two; the remembered count comes back once the window is wide enough.
 export function mountDeckCountButtons(app: HTMLElement, containers: HTMLElement[], mixer: Mixer) {
@@ -56,7 +57,8 @@ export function mountDeckCountButtons(app: HTMLElement, containers: HTMLElement[
   const mobile = matchMedia(MOBILE)
   const tablet = matchMedia(TABLET)
   // The count chosen with + and -, whatever the window allows.
-  let chosen = Math.max(1, Math.min(Number(saved.get() ?? DEFAULT_COUNT) || DEFAULT_COUNT, max))
+  const defaultCount = tablet.matches ? 1 : Math.min(DEFAULT_COUNT_WIDE, max)
+  let chosen = Math.max(1, Math.min(Number(saved.get() ?? defaultCount) || defaultCount, max))
 
   // The count on screen.
   let count = chosen
