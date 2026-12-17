@@ -1,6 +1,10 @@
 import { setting } from '../settings.ts'
 
 export interface SavedSelect {
+  // The stored value, or null if nothing has been chosen yet.
+  stored(): string | null
+  // Stores a value that may not be among the current options.
+  store(value: string): void
   // Stores the select's current value for next time.
   save(): void
   // Selects the stored value if it is among the current options, and says whether it did.
@@ -13,6 +17,8 @@ export interface SavedSelect {
 export function savedSelect(select: HTMLSelectElement, key: string): SavedSelect {
   const stored = setting(key)
   return {
+    stored: stored.get,
+    store: stored.set,
     save() {
       stored.set(select.value)
     },

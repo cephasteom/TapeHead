@@ -17,7 +17,7 @@ export async function seedDefaultAudio(deck: number) {
     // A missing file can come back as the HTML fallback page with a 200, so check it really is audio.
     if (!response.ok || !response.headers.get('content-type')?.startsWith('audio/')) return
     const blob = await response.blob()
-    await saveFile(deck, 'audio', new File([blob], seed.name, { type: blob.type }))
+    await saveFile(deck, 'audio', seed.name, blob)
     localStorage.setItem(seed.seededKey, '1')
   } catch {
     // Leave the flag unset so the next load tries again.

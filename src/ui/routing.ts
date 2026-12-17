@@ -4,10 +4,28 @@ import { ALL_DEVICES, type MidiInput } from '../devices/midi-in.ts'
 import type { MidiOutput } from '../devices/midi-out.ts'
 import { keys, setting } from '../settings.ts'
 import { MIDI_CHANNELS, renderSelect, setChoices, showUnavailable, type Choice } from './device-select.ts'
-import { savedSelect } from './saved-select.ts'
+import { savedSelect, type SavedSelect } from './saved-select.ts'
 
 // The Routing dropdowns: which device and channel each player sends to, and which MIDI input drives the
 // controls. Every choice is remembered.
+
+// A deck's chosen device and channel for one kind of output, as the dropdowns' values.
+export interface Route {
+  device: string
+  channel: string
+}
+
+export interface RouteSelects {
+  // The choices, even if the device is unplugged; '' for a device never chosen.
+  get(): Route
+  // Makes the choices as if picked from the dropdowns, quietly using the first device while the chosen one is missing.
+  set(route: Route): void
+}
+
+const routeOf = (savedDevice: SavedSelect, savedChannel: SavedSelect): Route => ({
+  device: savedDevice.stored() ?? '',
+  channel: savedChannel.stored() ?? '',
+})
 
 // Before each deck had its own audio device there was one for them all, saved under what is now the first deck's
 // key. A deck with no choice of its own yet takes that one, and saves it, so that the first deck's later changes
@@ -19,7 +37,7 @@ function inheritAudioDevice(deck: number) {
 
 // Renders a deck's audio out device dropdown into `deviceContainer` and channel dropdown into
 // `channelContainer`, remembering the choices and passing them to `audio`.
-export function mountAudioOutputSelects(audio: AudioPlayer, deviceContainer: HTMLElement, channelContainer: HTMLElement, deck: number) {
+export function mountAudioOutputSelects(audio: AudioPlayer, deviceContainer: HTMLElement, channelContainer: HTMLElement, deck: number): RouteSelects {
   inheritAudioDevice(deck)
   const deviceSelect = renderSelect(deviceContainer, 'Audio out', 'audio-device', [['Default', '']])
   const channelSelect = renderSelect(channelContainer, 'Channel', 'audio-channel', [['1-2', '']])
@@ -77,10 +95,23 @@ export function mountAudioOutputSelects(audio: AudioPlayer, deviceContainer: HTM
     if (deviceSelect.value !== applied) await applyDevice(true)
   }
 
-  if (!navigator.mediaDevices?.enumerateDevices || !('setSinkId' in AudioContext.prototype)) {
+  const supported = navigator.mediaDevices?.enumerateDevices !== undefined && 'setSinkId' in AudioContext.prototype
+  const selects: RouteSelects = {
+    get: () => routeOf(savedDevice, savedChannel),
+    set({ device, channel }) {
+      savedDevice.store(device)
+      savedChannel.store(channel)
+      if (!supported) return
+      if (!savedDevice.restore()) deviceSelect.value = ''
+      // Falls back to 1-2 rather than the channel chosen before, if the device lacks the one given.
+      channelSelect.value = ''
+      void applyDevice(true)
+    },
+  }
+  if (!supported) {
     showUnavailable(deviceSelect, 'Not supported in this browser')
     channelSelect.disabled = true
-    return
+    return selects
   }
 
   channelSelect.addEventListener('change', () => {
@@ -93,6 +124,7 @@ export function mountAudioOutputSelects(audio: AudioPlayer, deviceContainer: HTM
   })
   navigator.mediaDevices.addEventListener('devicechange', () => void refreshDevices())
   void refreshDevices()
+  return selects
 }
 
 // Renders the MIDI in device and channel dropdowns, remembering the choices and passing them to `input`.
@@ -129,7 +161,7 @@ export function mountMidiInputSelects(input: MidiInput, deviceContainer: HTMLEle
 
 // Renders a deck's MIDI out device dropdown into `deviceContainer` and channel dropdown into
 // `channelContainer`, remembering the choices and passing them to `output`.
-export function mountMidiOutputSelects(output: MidiOutput, deviceContainer: HTMLElement, channelContainer: HTMLElement, deck: number) {
+export function mountMidiOutputSelects(output: MidiOutput, deviceContainer: HTMLElement, channelContainer: HTMLElement, deck: number): RouteSelects {
   const deviceSelect = renderSelect(deviceContainer, 'MIDI out', 'midi-device', [], 'No MIDI access')
   const channelSelect = renderSelect(channelContainer, 'Channel', 'midi-channel', MIDI_CHANNELS)
   channelSelect.ariaLabel = 'MIDI out channel'
@@ -157,4 +189,16 @@ export function mountMidiOutputSelects(output: MidiOutput, deviceContainer: HTML
     },
     (message) => showUnavailable(deviceSelect, message),
   )
+
+  return {
+    get: () => routeOf(savedDevice, savedChannel),
+    set({ device, channel }) {
+      savedDevice.store(device)
+      savedChannel.store(channel)
+      if (!savedDevice.restore()) deviceSelect.selectedIndex = 0
+      if (!savedChannel.restore()) channelSelect.selectedIndex = 0
+      applyDevice()
+      applyChannel()
+    },
+  }
 }

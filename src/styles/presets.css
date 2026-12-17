@@ -1,0 +1,78 @@
+/* The Save and 1-4 buttons; layout.css places them and gives them their shape. */
+
+.presets button {
+  font-size: 0.8125rem;
+}
+
+.presets .icon {
+  display: block;
+  width: 1rem;
+  height: 1rem;
+  margin: 0 auto;
+  fill: currentColor;
+  fill-rule: evenodd;
+}
+
+.presets button:disabled {
+  opacity: 0.4;
+  border-color: var(--color-nickel);
+  cursor: default;
+}
+
+/* A number with a state saved is outlined, as a band that plays is. */
+.presets .preset {
+  --preset-border: var(--color-nickel);
+}
+
+.presets .preset.saved {
+  --preset-border: var(--color-electric);
+  border-color: var(--preset-border);
+}
+
+/* Save is lit until a number is chosen... */
+.presets .save-preset[aria-pressed='true'] {
+  border-color: var(--color-electric);
+  background: var(--color-electric);
+}
+
+/* ...while the numbers light up as if hovered, one after another, over and over. */
+.presets.saving .preset {
+  animation: preset-shimmer 1.2s ease-in-out infinite backwards;
+}
+
+.presets.saving .preset:nth-child(3) {
+  animation-delay: 0.15s;
+}
+
+.presets.saving .preset:nth-child(4) {
+  animation-delay: 0.3s;
+}
+
+.presets.saving .preset:nth-child(5) {
+  animation-delay: 0.45s;
+}
+
+/* Only !important overrides an animation; the one really hovered stays lit. */
+.presets.saving .preset:hover,
+.presets.saving .preset:focus-visible {
+  border-color: var(--color-vite) !important;
+}
+
+@keyframes preset-shimmer {
+  0%,
+  30%,
+  100% {
+    border-color: var(--preset-border);
+  }
+
+  12% {
+    border-color: var(--color-vite);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .presets.saving .preset {
+    animation: none;
+    border-color: var(--color-vite);
+  }
+}

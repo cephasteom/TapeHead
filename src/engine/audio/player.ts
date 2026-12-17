@@ -63,7 +63,8 @@ export function createAudioPlayer(): AudioPlayer {
   let context: AudioContext | undefined
   let node: AudioWorkletNode | undefined
   let ready: Promise<void> | undefined
-  const wanted = new Set<string>()
+  // The latest file added under each id, so one that is slow to decode can't replace a later one.
+  const wanted = new Map<string, Blob>()
   let output = { first: 0, stereo: true }
   const volumes = new Map<string, number>()
   let masterVolume = 1
@@ -181,10 +182,10 @@ export function createAudioPlayer(): AudioPlayer {
       route()
     },
     async add(id, blob) {
-      wanted.add(id)
+      wanted.set(id, blob)
       await init()
       const decoded = await context!.decodeAudioData(await blob.arrayBuffer())
-      if (!wanted.has(id)) return
+      if (wanted.get(id) !== blob) return
       const channels = Array.from({ length: decoded.numberOfChannels }, (_, c) =>
         decoded.getChannelData(c),
       )

@@ -7,6 +7,7 @@ import { keys, setting } from '../settings.ts'
 import { mountFileList } from './file-list.ts'
 import { icon, showBandButton, showMuteButton, showPlayIcon, showWindButton } from './icons.ts'
 import { mountPanelToggles } from './panel-toggles.ts'
+import { mountPresets } from './presets.ts'
 import { mountAudioOutputSelects, mountMidiOutputSelects } from './routing.ts'
 import { bindSlider, type Slider } from './slider.ts'
 import { mountSpoolView } from './spool-view.ts'
@@ -14,13 +15,13 @@ import { mountSpoolView } from './spool-view.ts'
 export interface DeckView {
   // The Volume and Controls sliders, so MIDI controllers can move them.
   faders: Record<Fader, Slider>
-  // Closes whichever of Files, Controls and Routing is open.
+  // Closes whichever of Files, Controls and Routing is open, and calls off a save waiting for its number.
   closePanels(): void
   // Opens one of them, or closes it if it is already open, as clicking its button does.
   togglePanel(panel: Panel): void
 }
 
-// Renders one deck into `container`: its spool, volume, transport, and the Files, Controls and Routing panels.
+// Renders one deck into `container`: its saved states, spool, volume, transport, and the Files, Controls and Routing panels.
 // `index` (from 0) keeps its element ids and saved settings apart from the other decks'.
 export function mountDeckView(container: HTMLElement, deck: Deck, files: DeckFiles, index: number): DeckView {
   const id = `deck${index + 1}`
@@ -28,6 +29,7 @@ export function mountDeckView(container: HTMLElement, deck: Deck, files: DeckFil
   const faderMap = (fader: Fader) => `data-mapping="${controllerLabel(faderController(index, fader))}"`
 
   container.innerHTML = `
+<div class="presets" role="group" aria-label="Saved states"></div>
 <div class="spool-area"></div>
 <div class="deck-controls">
   <label class="control">
@@ -130,12 +132,16 @@ export function mountDeckView(container: HTMLElement, deck: Deck, files: DeckFil
     tape: fader('tape', deck.setTape),
   }
 
-  mountAudioOutputSelects(deck.audio, el('.audio-out-device'), el('.audio-out-channel'), index)
-  mountMidiOutputSelects(deck.midiOutput, el('.midi-out-device'), el('.midi-out-channel'), index)
+  const audioRoute = mountAudioOutputSelects(deck.audio, el('.audio-out-device'), el('.audio-out-channel'), index)
+  const midiRoute = mountMidiOutputSelects(deck.midiOutput, el('.midi-out-device'), el('.midi-out-channel'), index)
+  const presets = mountPresets(el('.presets'), index, deck, files, faders, { audio: audioRoute, midi: midiRoute })
 
   return {
     faders,
-    closePanels: panels.close,
+    closePanels() {
+      panels.close()
+      presets.cancelSave()
+    },
     togglePanel: (panel) => panels.toggle(`${panel}-panel`),
   }
 }

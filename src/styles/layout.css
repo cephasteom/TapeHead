@@ -41,16 +41,30 @@
   display: none;
 }
 
-/* Add a deck to the right of the last one, or remove it. */
+/* Saved states in the top left corner, and in the top right of the last deck, buttons adding a deck to its right or
+   removing it. */
+.presets,
 .deck-count {
-  position: absolute;
-  top: 0.75rem;
-  right: 0.75rem;
   display: flex;
   gap: 0.25rem;
   z-index: 1;
 }
 
+/* The saved states take their own row, as the spool would reach under them; the negative margins move them into the
+   corner, level with the deck-count buttons, and take back most of the gap below. */
+.presets {
+  flex: none;
+  align-self: flex-start;
+  margin: -0.25rem 0 -0.5rem -1.25rem;
+}
+
+.deck-count {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+}
+
+.presets button,
 .deck-count button {
   width: 1.75rem;
   height: 1.75rem;
@@ -64,6 +78,8 @@
   cursor: pointer;
 }
 
+.presets button:hover,
+.presets button:focus-visible,
 .deck-count button:hover,
 .deck-count button:focus-visible {
   border-color: var(--color-vite);
