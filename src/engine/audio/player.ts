@@ -53,6 +53,10 @@ const MID_CUT_DB = -30
 const BAND_SWEEP = 0.01
 // A frequency ratio in cents.
 const cents = (ratio: number) => 1200 * Math.log2(ratio)
+// How far past half the sample rate Hi aims when it opens. The browser clamps the filter there, where it stops
+// filtering at all; without it the sweep would only creep towards that point, leaving the filter's poles all but
+// on the unit circle, where rounding errors ring and build up.
+const HI_OPEN_OVERSHOOT_CENTS = 100
 
 // Mixes the files on one playhead in an AudioWorklet (scrub-worklet.ts), played at whatever rate it is given.
 export function createAudioPlayer(): AudioPlayer {
@@ -80,7 +84,7 @@ export function createAudioPlayer(): AudioPlayer {
       const param = band === 'mid' ? filter.gain : filter.detune
       const target =
         band === 'lo' ? (on ? cents(LO_OPEN_HZ / LO_CUT_HZ) : 0)
-        : band === 'hi' ? (on ? cents(context.sampleRate / 2 / HI_CUT_HZ) : 0)
+        : band === 'hi' ? (on ? cents(context.sampleRate / 2 / HI_CUT_HZ) + HI_OPEN_OVERSHOOT_CENTS : 0)
         : on ? 0 : MID_CUT_DB
       param.cancelScheduledValues(context.currentTime)
       param.setTargetAtTime(target, context.currentTime, fade)

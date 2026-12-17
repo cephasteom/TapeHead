@@ -22,6 +22,11 @@ declare function registerProcessor(name: string, processor: new () => AudioWorkl
 
 // Time constant (seconds) of the playback-rate smoothing done per sample, unless a rate message gives its own.
 const RATE_SMOOTHING_SECONDS = 0.08
+// Within this of its target the rate snaps to it, so a rate easing to 0 lands on 0 rather than creeping on
+// through denormal numbers (which are slow, and would feed the tape a stream of them).
+const RATE_SNAP = 1e-6
+// The fastest the playhead goes, in samples per sample, whatever it is sent.
+const MAX_RATE = 64
 // Length (seconds of file) of the crossfade into a loop's start as the playhead nears its end.
 const LOOP_CROSSFADE_SECONDS = 0.015
 
@@ -108,7 +113,8 @@ class ScrubProcessor extends AudioWorkletProcessor {
       if (this.tape) this.tape.set(data.tape)
       else this.tape = createTape(sampleRate, data.tape)
     } else {
-      this.target = data.rate
+      // A rate that isn't a number would leave the playhead lost for good, so it counts as stopped.
+      this.target = Number.isFinite(data.rate) ? Math.max(-MAX_RATE, Math.min(MAX_RATE, data.rate)) : 0
       this.smoothing = 1 - Math.exp(-1 / ((data.glide ?? RATE_SMOOTHING_SECONDS) * sampleRate))
     }
   }
@@ -129,6 +135,7 @@ class ScrubProcessor extends AudioWorkletProcessor {
     if (this.rates.length !== output[0].length) this.rates = new Float32Array(output[0].length)
     for (let i = 0; i < output[0].length; i++) {
       this.rate += (this.target - this.rate) * this.smoothing
+      if (Math.abs(this.target - this.rate) < RATE_SNAP) this.rate = this.target
       this.position += this.rate
       this.rates[i] = this.rate
       const loop = this.loop
@@ -163,6 +170,7 @@ class ScrubProcessor extends AudioWorkletProcessor {
       }
       if (this.position >= length) this.position -= length
       else if (this.position < 0) this.position += length
+      if (!Number.isFinite(this.position)) this.position = 0
       const gain = Math.min(1, Math.abs(this.rate) / FADE_BELOW_RATE)
       for (let c = 0; c < output.length; c++) output[c][i] = 0
       for (const { channels: data, gain: level } of this.list) {

@@ -187,7 +187,13 @@ export function createTape(sampleRate: number, initial: TapeParams): Tape {
           const channel = channels[c]
           const input = block[i]
           const dry = channel.delay(input)
-          const wet = channel.tape(input, now, noise)
+          let wet = channel.tape(input, now, noise)
+          // Should the tape ever go wrong, its filters would stay that way and silence the reel for good, so it
+          // starts again from rest instead and the clean sound fills in for that sample.
+          if (!Number.isFinite(wet)) {
+            channel.reset()
+            wet = dry
+          }
           // Linear, as the two are in step: an equal-power blend would swell in the middle.
           block[i] = dry + (wet - dry) * now.mix
         }

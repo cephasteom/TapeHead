@@ -24,6 +24,9 @@ const PINNING = 0.5
 const SERIES_BELOW = 0.05
 // Damping of the field's rate of change (alpha transform): the plain bilinear derivative rings at Nyquist.
 const DERIVATIVE_DAMPING = 0.75
+// The field's rate of change is flushed to 0 below this. Under a steady field it decays by -DERIVATIVE_DAMPING
+// a step and, left alone, sticks at the smallest denormal number forever, which is slow to compute with.
+const FLUSH_BELOW = 1e-20
 
 export interface Hysteresis {
   // Sets the shape of the magnetic curve; cheap enough to call every sample.
@@ -91,11 +94,14 @@ export function createHysteresis(sampleRate: number): Hysteresis {
       const k4 = T * slope(m1 + k3, h, hd)
       let m = m1 + k1 / 6 + k2 / 3 + k3 / 3 + k4 / 6
       // A step that misbehaves (which should not happen) starts again from rest rather than sticking.
-      if (!Number.isFinite(m)) m = 0
+      if (!Number.isFinite(m) || !Number.isFinite(hd)) {
+        m1 = h1 = hd1 = 0
+        return 0
+      }
       m = Math.max(-MS, Math.min(MS, m))
       m1 = m
       h1 = h
-      hd1 = hd
+      hd1 = Math.abs(hd) < FLUSH_BELOW ? 0 : hd
       return m * normal
     },
     reset() {
