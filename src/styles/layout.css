@@ -83,25 +83,12 @@
   outline-color: var(--color-vite);
 }
 
+/* The Routing dropdowns: each device shares a row with its channel. */
 .devices,
 .channels {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.5rem;
-}
-
-.channels {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-/* Audio out takes a full row; MIDI in and its channel share the row below. */
-.devices {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-/* In Routing, the audio channel takes a full row; MIDI out and its channel share the row below. */
-#audio-device,
-.audio-out-channel {
-  grid-column: 1 / -1;
 }
 
 .control span {

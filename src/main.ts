@@ -10,7 +10,7 @@ import { createMixer } from './engine/mixer.ts'
 import { mountDeckView } from './ui/deck-view.ts'
 import { mountMasterView } from './ui/master-view.ts'
 import { mountDeckCountButtons } from './ui/deck-count.ts'
-import { mountAudioOutputSelects, mountMidiInputSelects } from './ui/routing.ts'
+import { mountMidiInputSelects } from './ui/routing.ts'
 import { setupTooltips } from './ui/tooltip.ts'
 
 // Wires the app together: engine/ plays the decks, ui/ draws them, controls/ maps keys and MIDI onto them.
@@ -40,10 +40,6 @@ const deckContainers = Array.from(app.querySelectorAll<HTMLElement>('.deck'))
 const deckViews = deckContainers.map((container, i) => mountDeckView(container, decks[i], files[i], i))
 const master = mountMasterView(app.querySelector('#bottom-left')!, mixer)
 
-mountAudioOutputSelects(
-  master.audioDeviceContainer,
-  decks.map((deck, i) => ({ audio: deck.audio, channelContainer: deckViews[i].audioChannelContainer, deck: i })),
-)
 const midiInput = createMidiInput()
 mountMidiInputSelects(midiInput, master.midiInDeviceContainer, master.midiInChannelContainer)
 setupMidiMap(midiInput, mixer, deckViews.map((view) => view.faders), master.volume, master.speed)

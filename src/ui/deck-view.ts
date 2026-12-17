@@ -7,15 +7,13 @@ import { keys, setting } from '../settings.ts'
 import { mountFileList } from './file-list.ts'
 import { icon, showBandButton, showMuteButton, showPlayIcon, showWindButton } from './icons.ts'
 import { mountPanelToggles } from './panel-toggles.ts'
-import { mountMidiOutputSelects } from './routing.ts'
+import { mountAudioOutputSelects, mountMidiOutputSelects } from './routing.ts'
 import { bindSlider, type Slider } from './slider.ts'
 import { mountSpoolView } from './spool-view.ts'
 
 export interface DeckView {
   // The Controls sliders, so MIDI controllers can move them.
   faders: Record<Fader, Slider>
-  // Where the audio channel dropdown goes; the audio device is chosen once for every deck.
-  audioChannelContainer: HTMLElement
   // Closes whichever of Files, Controls and Routing is open.
   closePanels(): void
   // Opens one of them, or closes it if it is already open, as clicking its button does.
@@ -86,6 +84,7 @@ export function mountDeckView(container: HTMLElement, deck: Deck, files: DeckFil
   <div class="toggle-panel" id="${id}-routing-panel">
   <div class="settings-body">
   <div class="channels">
+    <div class="audio-out-device"></div>
     <div class="audio-out-channel"></div>
     <div class="midi-out-device"></div>
     <div class="midi-out-channel"></div>
@@ -129,11 +128,11 @@ export function mountDeckView(container: HTMLElement, deck: Deck, files: DeckFil
     tape: fader('tape', deck.setTape),
   }
 
+  mountAudioOutputSelects(deck.audio, el('.audio-out-device'), el('.audio-out-channel'), index)
   mountMidiOutputSelects(deck.midiOutput, el('.midi-out-device'), el('.midi-out-channel'), index)
 
   return {
     faders,
-    audioChannelContainer: el('.audio-out-channel'),
     closePanels: panels.close,
     togglePanel: (panel) => panels.toggle(`${panel}-panel`),
   }

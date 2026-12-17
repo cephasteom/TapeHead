@@ -64,6 +64,8 @@ describe('setting keys', () => {
     expect(keys.openPanel(0)).toBe('open-panel')
     expect(keys.openPanel(1)).toBe('open-panel:2')
     expect(keys.select('midi-out-device', 0)).toBe('select:midi-out-device')
+    expect(keys.select('audio-device', 0)).toBe('select:audio-device')
+    expect(keys.select('audio-device', 1)).toBe('select:audio-device:2')
     expect(keys.select('audio-channel', 1)).toBe('select:audio-channel:2')
     expect(keys.select('midi-in-device')).toBe('select:midi-in-device')
     expect(keys.fileVolume(0, 'audio', 'a.wav')).toBe('volume:audio:a.wav')

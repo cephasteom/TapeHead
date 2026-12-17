@@ -12,8 +12,7 @@ export interface MasterView {
   volume: Slider
   // The master Speed slider, likewise.
   speed: Slider
-  // Where the Routing dropdowns go.
-  audioDeviceContainer: HTMLElement
+  // Where the Routing dropdowns go; audio and MIDI outputs are chosen on each deck.
   midiInDeviceContainer: HTMLElement
   midiInChannelContainer: HTMLElement
   // Closes Controls or Routing, whichever is open.
@@ -60,7 +59,6 @@ export function mountMasterView(container: HTMLElement, mixer: Mixer): MasterVie
   <div class="toggle-panel" id="master-routing-panel">
   <div class="settings-body">
   <div class="devices">
-    <div id="audio-device"></div>
     <div id="midi-in-device"></div>
     <div id="midi-in-channel"></div>
   </div>
@@ -108,7 +106,6 @@ export function mountMasterView(container: HTMLElement, mixer: Mixer): MasterVie
   return {
     volume,
     speed,
-    audioDeviceContainer: el('audio-device'),
     midiInDeviceContainer: el('midi-in-device'),
     midiInChannelContainer: el('midi-in-channel'),
     closePanels: panels.close,
