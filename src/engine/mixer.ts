@@ -39,8 +39,6 @@ export interface Mixer {
   setBend(bend: number): void
   // The master Volume, scaling every deck's own (decks out of use too, so they keep it when put back).
   setVolume(volume: number): void
-  // The master Speed, scaling every deck's own (decks out of use too, so they keep it when put back).
-  setSpeed(speed: number): void
 }
 
 export function createMixer(allDecks: Deck[]): Mixer {
@@ -102,6 +100,5 @@ export function createMixer(allDecks: Deck[]): Mixer {
     },
     setBend: (bend) => decks.forEach((deck) => deck.setBend(bend)),
     setVolume: (volume) => allDecks.forEach((deck) => deck.setMasterVolume(volume)),
-    setSpeed: (speed) => allDecks.forEach((deck) => deck.setMasterSpeed(speed)),
   }
 }

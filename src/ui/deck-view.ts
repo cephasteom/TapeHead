@@ -12,7 +12,7 @@ import { bindSlider, type Slider } from './slider.ts'
 import { mountSpoolView } from './spool-view.ts'
 
 export interface DeckView {
-  // The Controls sliders, so MIDI controllers can move them.
+  // The Volume and Controls sliders, so MIDI controllers can move them.
   faders: Record<Fader, Slider>
   // Closes whichever of Files, Controls and Routing is open.
   closePanels(): void
@@ -20,7 +20,7 @@ export interface DeckView {
   togglePanel(panel: Panel): void
 }
 
-// Renders one deck into `container`: its spool, transport, and the Files, Controls and Routing panels.
+// Renders one deck into `container`: its spool, volume, transport, and the Files, Controls and Routing panels.
 // `index` (from 0) keeps its element ids and saved settings apart from the other decks'.
 export function mountDeckView(container: HTMLElement, deck: Deck, files: DeckFiles, index: number): DeckView {
   const id = `deck${index + 1}`
@@ -30,6 +30,10 @@ export function mountDeckView(container: HTMLElement, deck: Deck, files: DeckFil
   container.innerHTML = `
 <div class="spool-area"></div>
 <div class="deck-controls">
+  <label class="control">
+    <span>Volume <output class="volume-value">1.00</output></span>
+    <input class="volume" type="range" min="0" max="1.25" step="0.01" value="1" ${faderMap('volume')} />
+  </label>
   <div class="transport">
     <button class="to-start" type="button" aria-label="Back to start" data-tip="Back to start" ${map('to-start')}>${icon('to-start')}</button>
     <button class="rewind" type="button" aria-label="Rewind" data-tip="Rewind" aria-pressed="false" ${map('rewind')}>${icon('rewind')}</button>
@@ -59,26 +63,24 @@ export function mountDeckView(container: HTMLElement, deck: Deck, files: DeckFil
   </div>
   <div class="toggle-panel" id="${id}-controls-panel">
   <div class="settings-body">
-  <label class="control">
-    <span>Volume <output class="volume-value">1.00</output></span>
-    <input class="volume" type="range" min="0" max="1.25" step="0.01" value="1" ${faderMap('volume')} />
-  </label>
-  <label class="control">
-    <span>Tape <output class="tape-value">0.00</output></span>
-    <input class="tape" type="range" min="0" max="1" step="0.01" value="0" ${faderMap('tape')} />
-  </label>
-  <label class="control">
-    <span>Speed <output class="speed-value">1.00</output></span>
-    <input class="speed" type="range" min="-2" max="2" step="0.01" value="1" ${faderMap('speed')} />
-  </label>
-  <label class="control">
-    <span>Flutter <output class="flutter-value">0.00</output></span>
-    <input class="flutter" type="range" min="0" max="1" step="0.01" value="0.2" ${faderMap('flutter')} />
-  </label>
-  <label class="control">
-    <span>Smooth <output class="smoothing-value">0.00</output></span>
-    <input class="smoothing" type="range" min="0" max="1" step="0.01" value="0.2" ${faderMap('smoothing')} />
-  </label>
+  <div class="slider-pairs">
+    <label class="control">
+      <span>Speed <output class="speed-value">1.00</output></span>
+      <input class="speed" type="range" min="-2" max="2" step="0.01" value="1" ${faderMap('speed')} />
+    </label>
+    <label class="control">
+      <span>Tape <output class="tape-value">0.00</output></span>
+      <input class="tape" type="range" min="0" max="1" step="0.01" value="0" ${faderMap('tape')} />
+    </label>
+    <label class="control">
+      <span>Flutter <output class="flutter-value">0.00</output></span>
+      <input class="flutter" type="range" min="0" max="1" step="0.01" value="0.2" ${faderMap('flutter')} />
+    </label>
+    <label class="control">
+      <span>Smooth <output class="smoothing-value">0.00</output></span>
+      <input class="smoothing" type="range" min="0" max="1" step="0.01" value="0.2" ${faderMap('smoothing')} />
+    </label>
+  </div>
   </div>
   </div>
   <div class="toggle-panel" id="${id}-routing-panel">

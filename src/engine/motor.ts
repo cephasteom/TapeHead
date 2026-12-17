@@ -41,8 +41,6 @@ export interface Motor {
   // Winds at `wind` × WIND_SPEED, overriding play; back to 0, the motor plays or stops as before.
   setWind(wind: Wind): void
   setSpeed(speed: number): void
-  // The mixer's Speed, which scales the motor's own while playing (not fast forward or rewind).
-  setMasterSpeed(speed: number): void
   setFlutter(flutter: number): void
   setSmoothing(smoothing: number): void
   // Once a frame, while running: eases toward the wanted speed and turns the spool.
@@ -63,7 +61,6 @@ export function createMotor(spool: Spool): Motor {
   let bend = 0
   // What the sliders ask for; speed and flutter ease toward these.
   let targetSpeed = 1
-  let masterSpeed = 1
   let targetFlutter = 0
   // Runs on past `playing` while the motor winds down.
   let running = false
@@ -73,7 +70,7 @@ export function createMotor(spool: Spool): Motor {
   const tick = (now: number, dt: number) => {
     if (!running) return
     const factor = smoothingFactor(smoothing, dt)
-    const goal = wind !== 0 ? wind * WIND_SPEED : playing ? targetSpeed * masterSpeed : 0
+    const goal = wind !== 0 ? wind * WIND_SPEED : playing ? targetSpeed : 0
     speed += (goal - speed) * factor
     flutter += (targetFlutter - flutter) * factor
     if (!playing && wind === 0 && Math.abs(speed) < 0.001) {
@@ -108,7 +105,6 @@ export function createMotor(spool: Spool): Motor {
       start()
     },
     setSpeed: (value) => (targetSpeed = value),
-    setMasterSpeed: (value) => (masterSpeed = value),
     setFlutter: (value) => (targetFlutter = value),
     setSmoothing: (value) => (smoothing = value),
     setBend: (value) => (bend = Math.min(1, Math.max(-1, value))),

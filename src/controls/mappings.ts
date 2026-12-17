@@ -32,17 +32,16 @@ export const PANEL_KEYS: Record<Panel, PerReel> = {
   routing: ['KeyC', 'KeyM', 'Slash'],
 }
 
-// A deck's Controls faders, in the order they appear: Volume, then the faders that run in a block per reel.
+// A deck's faders, in the order of their MIDI controllers: Volume, then the faders that run in a block per reel.
 export const BLOCK_FADERS = ['tape', 'speed', 'flutter', 'smoothing'] as const
 export const FADERS = ['volume', ...BLOCK_FADERS] as const
 export type Fader = (typeof FADERS)[number]
 
 // MIDI controllers drive the sliders only: CC0 is the master Volume, CC1-3 are reels 1-3's Volume, CC4-7 reel 1's
-// Tape, Speed, Flutter and Smooth, CC8-11 reel 2's, CC12-15 reel 3's and CC16 the master Speed. Reels 4-6 repeat
+// Tape, Speed, Flutter and Smooth, CC8-11 reel 2's, CC12-15 reel 3's; CC16 is unused. Reels 4-6 repeat
 // reels 1-3's layout 16 higher: CC17-19 are their Volume and CC20-31 their other faders. Pitch bend brakes or
 // pushes every spool.
 export const MASTER_VOLUME_CONTROLLER = 0
-export const MASTER_SPEED_CONTROLLER = 16
 const FIRST_VOLUME_CONTROLLER = 1
 const FIRST_BLOCK_CONTROLLER = 4
 // The controllers come in banks of 16, each driving this many reels.
@@ -63,7 +62,7 @@ export function faderOf(controller: number): { deck: number; fader: Fader } | un
   if (bank >= BANKS) return undefined
   const firstReel = bank * BANK_REELS
   const inBank = controller % BANK_SIZE
-  // The first of each bank is a master control: Volume, then Speed.
+  // The first of each bank isn't a reel's: the master Volume, then one left unused.
   if (inBank < FIRST_VOLUME_CONTROLLER) return undefined
   if (inBank < FIRST_BLOCK_CONTROLLER) return { deck: firstReel + inBank - FIRST_VOLUME_CONTROLLER, fader: 'volume' }
   const offset = inBank - FIRST_BLOCK_CONTROLLER

@@ -42,7 +42,7 @@ const master = mountMasterView(app.querySelector('#bottom-left')!, mixer)
 
 const midiInput = createMidiInput()
 mountMidiInputSelects(midiInput, master.midiInDeviceContainer, master.midiInChannelContainer)
-setupMidiMap(midiInput, mixer, deckViews.map((view) => view.faders), master.volume, master.speed)
+setupMidiMap(midiInput, mixer, deckViews.map((view) => view.faders), master.volume)
 
 // Escape lets go of focus and collapses every expandable area.
 setupKeyboard(

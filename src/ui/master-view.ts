@@ -1,5 +1,5 @@
 import { COMMANDS, runMasterCommand, type Command } from '../controls/commands.ts'
-import { controllerLabel, MASTER_SPEED_CONTROLLER, MASTER_VOLUME_CONTROLLER, masterKeyLabel } from '../controls/mappings.ts'
+import { controllerLabel, MASTER_VOLUME_CONTROLLER, masterKeyLabel } from '../controls/mappings.ts'
 import { BANDS } from '../engine/audio/player.ts'
 import type { Mixer } from '../engine/mixer.ts'
 import { keys, setting } from '../settings.ts'
@@ -10,20 +10,22 @@ import { bindSlider, type Slider } from './slider.ts'
 export interface MasterView {
   // The master Volume slider, so a MIDI controller can move it.
   volume: Slider
-  // The master Speed slider, likewise.
-  speed: Slider
   // Where the Routing dropdowns go; audio and MIDI outputs are chosen on each deck.
   midiInDeviceContainer: HTMLElement
   midiInChannelContainer: HTMLElement
-  // Closes Controls or Routing, whichever is open.
+  // Closes Routing, if open.
   closePanels(): void
 }
 
-// Renders the master controls into `container`: transport and loop buttons that act on every deck, and the
-// Controls (master Volume and Speed) and Routing sections.
+// Renders the master controls into `container`: the master Volume, transport and loop buttons that act on
+// every deck, and the Routing section.
 export function mountMasterView(container: HTMLElement, mixer: Mixer): MasterView {
   const map = (command: Command) => `data-mapping="${masterKeyLabel(command)}"`
   container.innerHTML = `
+  <label class="control">
+    <span>Volume <output class="master-volume-value">1.00</output></span>
+    <input id="master-volume" type="range" min="0" max="1.25" step="0.01" value="1" data-tip="Volume of every reel" data-mapping="${controllerLabel(MASTER_VOLUME_CONTROLLER)}" />
+  </label>
   <div class="transport">
     <button id="master-to-start" type="button" aria-label="Back to start" data-tip="Back to start" ${map('to-start')}>${icon('to-start')}</button>
     <button id="master-rewind" type="button" aria-label="Rewind" data-tip="Rewind" aria-pressed="false" ${map('rewind')}>${icon('rewind')}</button>
@@ -41,20 +43,7 @@ export function mountMasterView(container: HTMLElement, mixer: Mixer): MasterVie
     <button id="master-clear-loop" type="button" data-tip="Clear every loop" ${map('clear-loop')} disabled>Clear</button>
   </div>
   <div class="toggles">
-    <button type="button" class="toggle" aria-controls="master-controls-panel">Controls</button>
     <button type="button" class="toggle" aria-controls="master-routing-panel">Routing</button>
-  </div>
-  <div class="toggle-panel" id="master-controls-panel">
-  <div class="settings-body">
-  <label class="control">
-    <span>Volume <output class="master-volume-value">1.00</output></span>
-    <input id="master-volume" type="range" min="0" max="1.25" step="0.01" value="1" data-tip="Volume of every reel" data-mapping="${controllerLabel(MASTER_VOLUME_CONTROLLER)}" />
-  </label>
-  <label class="control">
-    <span>Speed <output class="master-speed-value">1.00</output></span>
-    <input id="master-speed" type="range" min="-2" max="2" step="0.01" value="1" data-tip="Scales the speed of every reel" data-mapping="${controllerLabel(MASTER_SPEED_CONTROLLER)}" />
-  </label>
-  </div>
   </div>
   <div class="toggle-panel" id="master-routing-panel">
   <div class="settings-body">
@@ -91,21 +80,13 @@ export function mountMasterView(container: HTMLElement, mixer: Mixer): MasterVie
     keys.slider('master-volume'),
     mixer.setVolume,
   )
-  const speed = bindSlider(
-    el<HTMLInputElement>('master-speed'),
-    container.querySelector<HTMLOutputElement>('.master-speed-value')!,
-    keys.slider('master-speed'),
-    mixer.setSpeed,
-  )
 
-  // Controls and Routing share one space, as a deck's panels do. Both start closed, unless Routing was left
-  // expanded back when it was a section of its own.
+  // Routing starts closed, unless it was left expanded under the older setting.
   const routingWasOpen = setting(keys.deviceSettingsOpen).get() === '1'
   const panels = mountPanelToggles(container, 'master', setting(keys.masterOpenPanel), routingWasOpen ? 'routing-panel' : '')
 
   return {
     volume,
-    speed,
     midiInDeviceContainer: el('midi-in-device'),
     midiInChannelContainer: el('midi-in-channel'),
     closePanels: panels.close,

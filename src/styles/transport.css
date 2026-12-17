@@ -13,7 +13,6 @@
 .transport {
   display: flex;
   gap: 0.5rem;
-  margin-bottom: 0.5rem;
 }
 
 .transport button {
@@ -55,12 +54,6 @@
 #master-rewind[data-level='2'],
 #master-fast-forward[data-level='2'] {
   background: var(--color-electric);
-}
-
-/* Play takes the most room, as the button used most. */
-.transport .play,
-#master-play {
-  flex: 2;
 }
 
 /* Loop is lit while marking a loop, and outlined while one is set. */

@@ -69,8 +69,6 @@ export interface Deck {
   setBand(band: Band, on: boolean): void
 
   setSpeed(speed: number): void
-  // The mixer's Speed, which scales the deck's own.
-  setMasterSpeed(speed: number): void
   setFlutter(flutter: number): void
   setSmoothing(smoothing: number): void
   setBend(bend: number): void
@@ -230,7 +228,6 @@ export function createDeck(): Deck {
     setBand: (band, on) => setBands([band], on),
 
     setSpeed: motor.setSpeed,
-    setMasterSpeed: motor.setMasterSpeed,
     setFlutter: motor.setFlutter,
     setSmoothing(value) {
       smoothing = value
