@@ -20,7 +20,7 @@ declare class AudioWorkletProcessor {
 }
 declare function registerProcessor(name: string, processor: new () => AudioWorkletProcessor): void
 
-// Time constant (seconds) of the playback-rate smoothing done per sample.
+// Time constant (seconds) of the playback-rate smoothing done per sample, unless a rate message gives its own.
 const RATE_SMOOTHING_SECONDS = 0.08
 // Length (seconds of file) of the crossfade into a loop's start as the playhead nears its end.
 const LOOP_CROSSFADE_SECONDS = 0.015
@@ -31,7 +31,7 @@ export type ScrubMessage =
   | { remove: string }
   | { seek: number }
   | { loop: 'start' | 'end' | 'clear' }
-  | { rate: number }
+  | { rate: number; glide?: number }
   | { tape: TapeParams }
 
 interface Track {
@@ -109,6 +109,7 @@ class ScrubProcessor extends AudioWorkletProcessor {
       else this.tape = createTape(sampleRate, data.tape)
     } else {
       this.target = data.rate
+      this.smoothing = 1 - Math.exp(-1 / ((data.glide ?? RATE_SMOOTHING_SECONDS) * sampleRate))
     }
   }
 

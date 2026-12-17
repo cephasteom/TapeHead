@@ -1,5 +1,5 @@
 import { COMMANDS, runMasterCommand, type Command } from '../controls/commands.ts'
-import { controllerLabel, MASTER_VOLUME_CONTROLLER, masterKeyLabel } from '../controls/mappings.ts'
+import { controllerLabel, MASTER_SPEED_CONTROLLER, MASTER_VOLUME_CONTROLLER, masterKeyLabel } from '../controls/mappings.ts'
 import { BANDS } from '../engine/audio/player.ts'
 import type { Mixer } from '../engine/mixer.ts'
 import { keys, setting } from '../settings.ts'
@@ -10,6 +10,8 @@ import { bindSlider, type Slider } from './slider.ts'
 export interface MasterView {
   // The master Volume slider, so a MIDI controller can move it.
   volume: Slider
+  // The master Speed slider, likewise.
+  speed: Slider
   // Where the Routing dropdowns go.
   audioDeviceContainer: HTMLElement
   midiInDeviceContainer: HTMLElement
@@ -19,7 +21,7 @@ export interface MasterView {
 }
 
 // Renders the master controls into `container`: transport and loop buttons that act on every deck, and the
-// Controls (master Volume) and Routing sections.
+// Controls (master Volume and Speed) and Routing sections.
 export function mountMasterView(container: HTMLElement, mixer: Mixer): MasterView {
   const map = (command: Command) => `data-mapping="${masterKeyLabel(command)}"`
   container.innerHTML = `
@@ -48,6 +50,10 @@ export function mountMasterView(container: HTMLElement, mixer: Mixer): MasterVie
   <label class="control">
     <span>Volume <output class="master-volume-value">1.00</output></span>
     <input id="master-volume" type="range" min="0" max="1.25" step="0.01" value="1" data-tip="Volume of every reel" data-mapping="${controllerLabel(MASTER_VOLUME_CONTROLLER)}" />
+  </label>
+  <label class="control">
+    <span>Speed <output class="master-speed-value">1.00</output></span>
+    <input id="master-speed" type="range" min="-2" max="2" step="0.01" value="1" data-tip="Scales the speed of every reel" data-mapping="${controllerLabel(MASTER_SPEED_CONTROLLER)}" />
   </label>
   </div>
   </div>
@@ -87,6 +93,12 @@ export function mountMasterView(container: HTMLElement, mixer: Mixer): MasterVie
     keys.slider('master-volume'),
     mixer.setVolume,
   )
+  const speed = bindSlider(
+    el<HTMLInputElement>('master-speed'),
+    container.querySelector<HTMLOutputElement>('.master-speed-value')!,
+    keys.slider('master-speed'),
+    mixer.setSpeed,
+  )
 
   // Controls and Routing share one space, as a deck's panels do. Both start closed, unless Routing was left
   // expanded back when it was a section of its own.
@@ -95,6 +107,7 @@ export function mountMasterView(container: HTMLElement, mixer: Mixer): MasterVie
 
   return {
     volume,
+    speed,
     audioDeviceContainer: el('audio-device'),
     midiInDeviceContainer: el('midi-in-device'),
     midiInChannelContainer: el('midi-in-channel'),

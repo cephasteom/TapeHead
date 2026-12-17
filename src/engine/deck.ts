@@ -10,8 +10,12 @@ import { createSpool, type Spool } from './spool.ts'
 // A loop shorter than this (seconds of tape at speed 1) is taken as a slip and cleared instead.
 const MIN_LOOP_SECONDS = 0.05
 const MIN_LOOP_RADIANS = MIN_LOOP_SECONDS * BASE_REVOLUTIONS_PER_SECOND * 2 * Math.PI
+// Time constant (seconds) of the audio's rate glide at Smooth 0 while the motor drives the spool, so play,
+// pause, fast forward and rewind answer quickly. By hand the worklet's longer default glide stays, to hide the
+// jitter in pointer speed.
+const SNAPPY_RATE_GLIDE_SECONDS = 0.03
 // Seconds over which mute and unmute fade the sound out and in, so they never click.
-const MUTE_FADE = 0.08
+const MUTE_FADE = 0.03
 
 export interface Deck {
   readonly spool: Spool
@@ -65,6 +69,8 @@ export interface Deck {
   setBand(band: Band, on: boolean): void
 
   setSpeed(speed: number): void
+  // The mixer's Speed, which scales the deck's own.
+  setMasterSpeed(speed: number): void
   setFlutter(flutter: number): void
   setSmoothing(smoothing: number): void
   setBend(bend: number): void
@@ -91,7 +97,7 @@ export function createDeck(): Deck {
   // In spool travel.
   const loop = createLoopRegion(MIN_LOOP_RADIANS)
   const trackSpeed = trackSpoolSpeed(spool, (speed) => {
-    audio.setRate(speed)
+    audio.setRate(speed, smoothing <= 0 && !spool.isDragging() ? SNAPPY_RATE_GLIDE_SECONDS : undefined)
     midi.setSpeed(speed)
   })
 
@@ -224,6 +230,7 @@ export function createDeck(): Deck {
     setBand: (band, on) => setBands([band], on),
 
     setSpeed: motor.setSpeed,
+    setMasterSpeed: motor.setMasterSpeed,
     setFlutter: motor.setFlutter,
     setSmoothing(value) {
       smoothing = value

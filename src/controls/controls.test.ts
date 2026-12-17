@@ -58,6 +58,7 @@ describe('setting keys', () => {
     expect(keys.slider('speed', 2)).toBe('slider:speed:3')
     expect(keys.fileVolume(2, 'audio', 'c.wav')).toBe('volume:deck3:audio:c.wav')
     expect(keys.slider('master-volume')).toBe('slider:master-volume')
+    expect(keys.slider('master-speed')).toBe('slider:master-speed')
     expect(keys.deviceSettingsOpen).toBe('device-settings:open')
     expect(keys.masterOpenPanel).toBe('master-open-panel')
   })

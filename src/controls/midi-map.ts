@@ -1,7 +1,7 @@
 import type { MidiInput } from '../devices/midi-in.ts'
 import type { Mixer } from '../engine/mixer.ts'
 import type { Slider } from '../ui/slider.ts'
-import { faderOf, MASTER_VOLUME_CONTROLLER, type Fader } from './mappings.ts'
+import { faderOf, MASTER_SPEED_CONTROLLER, MASTER_VOLUME_CONTROLLER, type Fader } from './mappings.ts'
 
 // The speed fader snaps to the nearest eighth (0, ±1/8, ±1/4, ±3/8 ... ±2) when it lands near one, so
 // exact musical speeds can be hit despite MIDI's coarse 128 steps.
@@ -23,7 +23,7 @@ function faderFromMidi(slider: Slider, value: number, fader?: Fader) {
 
 // Runs the MIDI mapping (see mappings.ts). Controllers move the on-screen sliders, so their readouts and
 // saved values follow.
-export function setupMidiMap(input: MidiInput, mixer: Mixer, faders: Record<Fader, Slider>[], masterVolume: Slider) {
+export function setupMidiMap(input: MidiInput, mixer: Mixer, faders: Record<Fader, Slider>[], masterVolume: Slider, masterSpeed: Slider) {
   input.onMessage((data) => {
     if (data.length < 3) return
     // Pitch bend down adds friction to every spool (full bend holds them still); bend up speeds them slightly.
@@ -37,6 +37,10 @@ export function setupMidiMap(input: MidiInput, mixer: Mixer, faders: Record<Fade
     if ((status & 0xf0) !== 0xb0) return
     if (controller === MASTER_VOLUME_CONTROLLER) {
       masterVolume.set(faderFromMidi(masterVolume, value))
+      return
+    }
+    if (controller === MASTER_SPEED_CONTROLLER) {
+      masterSpeed.set(faderFromMidi(masterSpeed, value, 'speed'))
       return
     }
     const target = faderOf(controller)

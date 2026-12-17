@@ -8,8 +8,9 @@ export const BANDS = ['lo', 'mid', 'hi'] as const
 export type Band = (typeof BANDS)[number]
 
 export interface AudioPlayer {
-  // Playback speed: 1 is normal, negative plays backwards.
-  setRate(rate: number): void
+  // Playback speed: 1 is normal, negative plays backwards. `glide` is the time constant (seconds) the rate
+  // eases toward it with; left out, the worklet's default.
+  setRate(rate: number, glide?: number): void
   // Adds a file to the mix under `id`, replacing any file already added with that id.
   add(id: string, blob: Blob): Promise<void>
   remove(id: string): void
@@ -48,8 +49,10 @@ const HI_CUT_HZ = 2500
 const MID_HZ = 1000
 const MID_Q = 0.4
 const MID_CUT_DB = -30
-// Time constant (seconds) of the sweep when a band switches.
-const BAND_SWEEP = 0.03
+// Time constant (seconds) of the sweep when a band switches, at Smooth 0: quick, yet long enough not to click.
+const BAND_SWEEP = 0.01
+// A frequency ratio in cents.
+const cents = (ratio: number) => 1200 * Math.log2(ratio)
 
 // Mixes the files on one playhead in an AudioWorklet (scrub-worklet.ts), played at whatever rate it is given.
 export function createAudioPlayer(): AudioPlayer {
@@ -66,15 +69,18 @@ export function createAudioPlayer(): AudioPlayer {
   let filters: { lo: BiquadFilterNode[]; mid: BiquadFilterNode[]; hi: BiquadFilterNode[] } | undefined
   let routing: { splitter: ChannelSplitterNode; merger: ChannelMergerNode } | undefined
 
-  // Where each band's filters sit when the band is on or off.
+  // Where each band's filters sit when the band is on or off. Lo and Hi sweep the filters' detune (cents) around
+  // their cut frequency rather than the frequency itself, so the sweep moves evenly in pitch and takes the same
+  // time opening as closing; a sweep in hertz rushes through the highs and crawls through the lows. Mid sweeps
+  // its gain in dB, which is even already.
   const applyBand = (band: Band, fade = BAND_SWEEP) => {
     if (!context || !filters) return
     const on = bands[band]
     for (const filter of filters[band]) {
-      const param = band === 'mid' ? filter.gain : filter.frequency
+      const param = band === 'mid' ? filter.gain : filter.detune
       const target =
-        band === 'lo' ? (on ? LO_OPEN_HZ : LO_CUT_HZ)
-        : band === 'hi' ? (on ? context.sampleRate / 2 : HI_CUT_HZ)
+        band === 'lo' ? (on ? cents(LO_OPEN_HZ / LO_CUT_HZ) : 0)
+        : band === 'hi' ? (on ? cents(context.sampleRate / 2 / HI_CUT_HZ) : 0)
         : on ? 0 : MID_CUT_DB
       param.cancelScheduledValues(context.currentTime)
       param.setTargetAtTime(target, context.currentTime, fade)
@@ -84,11 +90,12 @@ export function createAudioPlayer(): AudioPlayer {
   // The last node before the output routing: the worklet, then the master gain, then the band filters.
   let chainEnd: AudioNode | undefined
   const buildChain = (context: AudioContext, node: AudioWorkletNode, master: GainNode) => {
-    const pair = (type: BiquadFilterType) => [0, 1].map(() => new BiquadFilterNode(context, { type, Q: Math.SQRT1_2 }))
+    const pair = (type: BiquadFilterType, frequency: number) =>
+      [0, 1].map(() => new BiquadFilterNode(context, { type, frequency, Q: Math.SQRT1_2 }))
     filters = {
-      lo: pair('highpass'),
+      lo: pair('highpass', LO_CUT_HZ),
       mid: [new BiquadFilterNode(context, { type: 'peaking', frequency: MID_HZ, Q: MID_Q })],
-      hi: pair('lowpass'),
+      hi: pair('lowpass', HI_CUT_HZ),
     }
     const chain: AudioNode[] = [node, master, ...filters.lo, ...filters.mid, ...filters.hi]
     for (let i = 1; i < chain.length; i++) chain[i - 1].connect(chain[i])
@@ -135,7 +142,7 @@ export function createAudioPlayer(): AudioPlayer {
   const send = (message: ScrubMessage, transfer: Transferable[] = []) => node?.port.postMessage(message, transfer)
 
   return {
-    setRate: (rate) => send({ rate }),
+    setRate: (rate, glide) => send({ rate, glide }),
     reset: () => send({ seek: 0 }),
     markLoopStart: () => send({ loop: 'start' }),
     markLoopEnd: () => send({ loop: 'end' }),
