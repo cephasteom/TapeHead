@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { keys } from '../settings.ts'
-import { deckKeyLabel, faderController, faderOf, MASTER_VOLUME_CONTROLLER, masterKeyLabel, panelKeyLabel } from './mappings.ts'
+import { deckKeyLabel, faderController, faderOf, FADERS, MASTER_VOLUME_CONTROLLER, masterKeyLabel, panelKeyLabel } from './mappings.ts'
 
 describe('mappings', () => {
   it('maps Volume to CC1-3 and the other faders from CC4, deck by deck', () => {
@@ -22,6 +22,16 @@ describe('mappings', () => {
     expect(MASTER_VOLUME_CONTROLLER).toBe(0)
     expect(faderOf(0)).toBeUndefined()
   })
+  it('repeats the layout 16 controllers higher for reels 4-6', () => {
+    expect(faderController(3, 'volume')).toBe(17)
+    expect(faderController(5, 'volume')).toBe(19)
+    expect(faderController(3, 'tape')).toBe(20)
+    expect(faderController(5, 'smoothing')).toBe(31)
+    expect(faderOf(32)).toBeUndefined()
+    for (let deck = 0; deck < 6; deck++) {
+      for (const fader of FADERS) expect(faderOf(faderController(deck, fader))).toEqual({ deck, fader })
+    }
+  })
   it('labels the keys', () => {
     expect(deckKeyLabel('play', 0)).toBe('Key: 3')
     expect(deckKeyLabel('play', 1)).toBe('Key: 7')
@@ -38,6 +48,9 @@ describe('mappings', () => {
     expect(panelKeyLabel('files', 0)).toBe('Key: Z')
     expect(panelKeyLabel('routing', 1)).toBe('Key: M')
     expect(panelKeyLabel('routing', 2)).toBe('Key: /')
+    expect(deckKeyLabel('play', 3)).toBe('Key: Alt+3')
+    expect(deckKeyLabel('hi', 5)).toBe('Key: Alt+]')
+    expect(panelKeyLabel('files', 4)).toBe('Key: Alt+B')
   })
 })
 

@@ -16,7 +16,7 @@ import { setupTooltips } from './ui/tooltip.ts'
 // Wires the app together: engine/ plays the decks, ui/ draws them, controls/ maps keys and MIDI onto them.
 
 // Decks made, at most this many in use at once; how many are in use is chosen on the page (see ui/deck-count.ts).
-const MAX_DECKS = 3
+const MAX_DECKS = 6
 
 const app = document.querySelector<HTMLDivElement>('#app')!
 app.innerHTML = `
