@@ -1,0 +1,11 @@
+{
+  "name": "TapeHead",
+  "short_name": "TapeHead",
+  "description": "Play MIDI or audio on tape, wound by hand or by motor.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#16171d",
+  "theme_color": "#16171d",
+  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

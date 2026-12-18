@@ -65,3 +65,8 @@ document.addEventListener('drop', (e) => e.preventDefault())
 files.forEach((deckFiles, i) => void seedDefaultAudio(i).then(() => deckFiles.restore()))
 
 setupTooltips()
+
+// Production only: the service worker (written by vite.config.ts) caches the built app so it loads offline.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`)
+}
