@@ -38,7 +38,13 @@ for (const deck of decks) onFrame(deck.tick)
 const files = decks.map((deck, i) => createDeckFiles(i, deck))
 const deckContainers = Array.from(app.querySelectorAll<HTMLElement>('.deck'))
 const deckViews = deckContainers.map((container, i) => mountDeckView(container, decks[i], files[i], i))
-const master = mountMasterView(app.querySelector('#bottom-left')!, mixer)
+const setDeckCount = mountDeckCountButtons(app, deckContainers, mixer)
+const master = mountMasterView(
+  app.querySelector('#bottom-left')!,
+  mixer,
+  deckViews.map((view) => view.reel),
+  setDeckCount,
+)
 
 const midiInput = createMidiInput()
 mountMidiInputSelects(midiInput, master.midiInDeviceContainer, master.midiInChannelContainer)
@@ -54,8 +60,6 @@ setupKeyboard(
   },
   (deck, panel) => deckViews[deck].togglePanel(panel),
 )
-
-mountDeckCountButtons(app, deckContainers, mixer)
 
 // Dropping a file outside a deck would otherwise make the browser navigate to it.
 document.addEventListener('dragover', (e) => e.preventDefault())

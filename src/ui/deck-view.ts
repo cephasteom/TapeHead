@@ -7,7 +7,7 @@ import { keys, setting } from '../settings.ts'
 import { mountFileList } from './file-list.ts'
 import { icon, showBandButton, showMuteButton, showPlayIcon, showWindButton } from './icons.ts'
 import { mountPanelToggles } from './panel-toggles.ts'
-import { mountPresets } from './presets.ts'
+import { createReelState, mountPresets, type ReelState } from './presets.ts'
 import { mountAudioOutputSelects, mountMidiOutputSelects } from './routing.ts'
 import { bindSlider, type Slider } from './slider.ts'
 import { mountSpoolView } from './spool-view.ts'
@@ -15,13 +15,15 @@ import { mountSpoolView } from './spool-view.ts'
 export interface DeckView {
   // The Volume and Controls sliders, so MIDI controllers can move them.
   faders: Record<Fader, Slider>
+  // The reel's state as presets hold it, for the master's saved states.
+  reel: ReelState
   // Closes whichever of Files, Controls and Routing is open, and calls off a save waiting for its number.
   closePanels(): void
   // Opens one of them, or closes it if it is already open, as clicking its button does.
   togglePanel(panel: Panel): void
 }
 
-// Renders one deck into `container`: its saved states, spool, volume, transport, and the Files, Controls and Routing panels.
+// Renders one deck into `container`: its spool, saved states, volume, transport, and the Files, Controls and Routing panels.
 // `index` (from 0) keeps its element ids and saved settings apart from the other decks'.
 export function mountDeckView(container: HTMLElement, deck: Deck, files: DeckFiles, index: number): DeckView {
   const id = `deck${index + 1}`
@@ -29,9 +31,9 @@ export function mountDeckView(container: HTMLElement, deck: Deck, files: DeckFil
   const faderMap = (fader: Fader) => `data-mapping="${controllerLabel(faderController(index, fader))}"`
 
   container.innerHTML = `
-<div class="presets" role="group" aria-label="Saved states"></div>
 <div class="spool-area"></div>
 <div class="deck-controls">
+  <div class="presets" role="group" aria-label="Saved states"></div>
   <label class="control">
     <span>Volume <output class="volume-value">1.00</output></span>
     <input class="volume" type="range" min="0" max="1.25" step="0.01" value="1" ${faderMap('volume')} />
@@ -134,10 +136,12 @@ export function mountDeckView(container: HTMLElement, deck: Deck, files: DeckFil
 
   const audioRoute = mountAudioOutputSelects(deck.audio, el('.audio-out-device'), el('.audio-out-channel'), index)
   const midiRoute = mountMidiOutputSelects(deck.midiOutput, el('.midi-out-device'), el('.midi-out-channel'), index)
-  const presets = mountPresets(el('.presets'), index, deck, files, faders, { audio: audioRoute, midi: midiRoute })
+  const reel = createReelState(index, deck, files, faders, { audio: audioRoute, midi: midiRoute })
+  const presets = mountPresets(el('.presets'), index, reel)
 
   return {
     faders,
+    reel,
     closePanels() {
       panels.close()
       presets.cancelSave()

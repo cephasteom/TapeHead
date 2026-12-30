@@ -21,8 +21,8 @@ const DEFAULT_COUNT_WIDE = 2
 // otherwise. With a single deck the master controls are hidden, as the deck's own do the same. The page's width,
 // and the window widths at which it fills the window and stacks, follow the number of decks. On mobile there is
 // only ever the first deck, on tablet at most two, and beyond that as many as fit beside the intro; the remembered
-// count comes back once the window is wide enough.
-export function mountDeckCountButtons(app: HTMLElement, containers: HTMLElement[], mixer: Mixer) {
+// count comes back once the window is wide enough. Returns a function choosing the count, as the buttons do.
+export function mountDeckCountButtons(app: HTMLElement, containers: HTMLElement[], mixer: Mixer): (count: number) => void {
   const max = containers.length
   const saved = setting(keys.deckCount)
 
@@ -89,7 +89,7 @@ export function mountDeckCountButtons(app: HTMLElement, containers: HTMLElement[
     app.classList.toggle('single-deck', count === 1)
   }
   const choose = (count: number) => {
-    chosen = count
+    chosen = Math.max(1, Math.min(count, max))
     saved.set(String(count))
     show()
   }
@@ -99,4 +99,5 @@ export function mountDeckCountButtons(app: HTMLElement, containers: HTMLElement[
   add.addEventListener('click', () => choose(count + 1))
   for (const query of [mobile, tablet, ...roomFor]) query.addEventListener('change', show)
   show()
+  return choose
 }

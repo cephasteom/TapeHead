@@ -5,8 +5,9 @@ import type { DeckLoop } from './engine/deck.ts'
 import { openDb, PRESET_FILES, PRESETS, type Slot } from './storage.ts'
 import type { Route } from './ui/routing.ts'
 
-// A deck's saved states, numbered from 1. Each refers to its files by hash; the files themselves are stored once,
-// however many states (on any deck) use them, and deleted along with the last state that does.
+// Each deck's saved states, and the master's (each holding every reel's), numbered from 1. Each refers to its files
+// by hash; the files themselves are stored once, however many states (on any deck or the master) use them, and
+// deleted along with the last state that does.
 
 // A file a preset refers to, and its volume within the deck.
 export interface PresetFile {
@@ -25,11 +26,25 @@ export interface Preset {
   loop?: DeckLoop
 }
 
-const keyOf = (deck: number, number: number) => `${deck}:${number}`
+// The master's saved state: the master Volume, and the state of each reel in use, in order.
+export interface MasterPreset {
+  volume: number
+  decks: Preset[]
+}
+
+// Whose states: a deck's (by index, from 0) or the master's.
+export type Owner = number | 'master'
+
+type Stored = Pick<Preset, 'files'> | { decks: Pick<Preset, 'files'>[] }
+
+const keyOf = (owner: Owner, number: number) => `${owner}:${number}`
+
+// The files a stored state refers to, a master state's through its reels.
+const filesOf = (state: Stored): PresetFile[] => ('decks' in state ? state.decks.flatMap(filesOf) : state.files)
 
 // The stored files (by hash) that no preset refers to.
-export function unreferenced(hashes: string[], presets: Pick<Preset, 'files'>[]): string[] {
-  const used = new Set(presets.flatMap((preset) => preset.files.map((file) => file.hash)))
+export function unreferenced(hashes: string[], presets: Stored[]): string[] {
+  const used = new Set(presets.flatMap((preset) => filesOf(preset).map((file) => file.hash)))
   return hashes.filter((hash) => !used.has(hash))
 }
 
@@ -60,44 +75,51 @@ async function transact<T>(
 }
 
 async function deleteUnreferenced(presets: IDBObjectStore, files: IDBObjectStore) {
-  const all: Preset[] = await done(presets.getAll())
+  const all: Stored[] = await done(presets.getAll())
   const hashes = (await done(files.getAllKeys())) as string[]
   for (const hash of unreferenced(hashes, all)) files.delete(hash)
 }
 
-// The numbers of a deck's saved states.
-export async function listPresets(deck: number): Promise<number[]> {
+// The numbers of a deck's, or the master's, saved states.
+export async function listPresets(owner: Owner): Promise<number[]> {
   const keys = (await transact('readonly', (presets) => done(presets.getAllKeys()))) as string[]
-  return keys.map((key) => key.split(':').map(Number)).filter(([of]) => of === deck).map(([, number]) => number)
+  return keys
+    .map((key) => key.split(':'))
+    .filter(([of]) => of === String(owner))
+    .map(([, number]) => Number(number))
 }
 
 // Saves a state over any already there; `files` holds the contents of each file it refers to.
-export async function savePreset(deck: number, number: number, preset: Preset, files: HashedFile[]): Promise<void> {
+export async function savePreset(owner: 'master', number: number, preset: MasterPreset, files: HashedFile[]): Promise<void>
+export async function savePreset(owner: number, number: number, preset: Preset, files: HashedFile[]): Promise<void>
+export async function savePreset(owner: Owner, number: number, preset: Preset | MasterPreset, files: HashedFile[]): Promise<void> {
   await transact('readwrite', async (presets, stored) => {
-    presets.put(preset, keyOf(deck, number))
+    presets.put(preset, keyOf(owner, number))
     const held = new Set(await done(stored.getAllKeys()))
     for (const { hash, blob } of files) if (!held.has(hash)) stored.put(blob, hash)
     await deleteUnreferenced(presets, stored)
   })
 }
 
-// A saved state and its files, or undefined if there is none.
-export async function loadPreset(deck: number, number: number): Promise<{ preset: Preset; files: HashedFile[] } | undefined> {
+// A saved state and the contents of its files by hash, or undefined if there is none.
+export async function loadPreset(owner: 'master', number: number): Promise<{ preset: MasterPreset; blobs: Map<string, Blob> } | undefined>
+export async function loadPreset(owner: number, number: number): Promise<{ preset: Preset; blobs: Map<string, Blob> } | undefined>
+export async function loadPreset(owner: Owner, number: number): Promise<{ preset: Preset | MasterPreset; blobs: Map<string, Blob> } | undefined> {
   return transact('readonly', async (presets, stored) => {
-    const preset: Preset | undefined = await done(presets.get(keyOf(deck, number)))
+    const preset: Preset | MasterPreset | undefined = await done(presets.get(keyOf(owner, number)))
     if (!preset) return undefined
-    const files: HashedFile[] = []
-    for (const { slot, name, hash } of preset.files) {
+    const blobs = new Map<string, Blob>()
+    for (const { hash } of filesOf(preset)) {
       const blob: Blob | undefined = await done(stored.get(hash))
-      if (blob) files.push({ slot, name, hash, blob })
+      if (blob) blobs.set(hash, blob)
     }
-    return { preset, files }
+    return { preset, blobs }
   })
 }
 
-export async function deletePreset(deck: number, number: number): Promise<void> {
+export async function deletePreset(owner: Owner, number: number): Promise<void> {
   await transact('readwrite', async (presets, stored) => {
-    presets.delete(keyOf(deck, number))
+    presets.delete(keyOf(owner, number))
     await deleteUnreferenced(presets, stored)
   })
 }

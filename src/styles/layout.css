@@ -26,7 +26,7 @@
 
 .deck {
   grid-row: span 2;
-  padding: 1rem 2rem 2rem;
+  padding: 2rem;
   display: flex;
   flex-direction: column;
   gap: 1rem;
@@ -41,8 +41,8 @@
   display: none;
 }
 
-/* Saved states in the top left corner, and in the top right of the last deck, buttons adding a deck to its right or
-   removing it. */
+/* Saved states above the deck's (or master) Volume, and in the top right of the last deck, buttons adding a deck to
+   its right or removing it. */
 .presets,
 .deck-count {
   display: flex;
@@ -50,12 +50,8 @@
   z-index: 1;
 }
 
-/* The saved states take their own row, as the spool would reach under them; the negative margins move them into the
-   corner, level with the deck-count buttons, and take back most of the gap below. */
 .presets {
   flex: none;
-  align-self: flex-start;
-  margin: -0.25rem 0 -0.5rem -1.25rem;
 }
 
 .deck-count {
@@ -66,10 +62,10 @@
 
 .presets button,
 .deck-count button {
-  width: 1.75rem;
-  height: 1.75rem;
+  width: 2rem;
+  height: 2rem;
   padding: 0;
-  border: 2px solid var(--color-nickel);
+  border: 3px solid var(--color-nickel);
   border-radius: 999px;
   background: var(--color-primary);
   color: var(--color-white);
