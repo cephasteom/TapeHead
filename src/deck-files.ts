@@ -34,7 +34,7 @@ export interface DeckFiles {
   remove(slot: Slot, name: string): Promise<void>
   // Every stored file with its hash, once any change under way is done.
   snapshot(): Promise<HashedFile[]>
-  // Swaps the deck's files for these. Files already loaded play on untouched.
+  // Swaps the deck's files for these, settling once the new ones are loaded. Files already loaded play on untouched.
   replace(files: HashedFile[]): Promise<void>
   // Loads the deck's stored files into its players.
   restore(): Promise<void>
@@ -54,10 +54,11 @@ export function createDeckFiles(index: number, deck: Deck): DeckFiles {
     listeners.forEach((listener) => listener())
   }
 
-  const play = (slot: Slot, file: StoredFile) => {
-    if (slot === 'audio') void deck.audio.add(file.name, file.blob).catch(() => alert(`Could not decode ${file.name}.`))
-    else void deck.midi.load(file.blob).catch(() => alert('Could not read that MIDI file.'))
-  }
+  // Settles once the file is loaded into its player, or has failed to.
+  const play = (slot: Slot, file: StoredFile) =>
+    slot === 'audio'
+      ? deck.audio.add(file.name, file.blob).catch(() => alert(`Could not decode ${file.name}.`))
+      : deck.midi.load(file.blob).catch(() => alert('Could not read that MIDI file.'))
 
   // Changes run one after another, so that none sees another's half done.
   let queue: Promise<unknown> = Promise.resolve()
@@ -90,7 +91,7 @@ export function createDeckFiles(index: number, deck: Deck): DeckFiles {
           if (!slot) continue
           if (isFull(slot) && !stored[slot].some((f) => f.name === file.name)) continue
           await saveFile(index, slot, file.name, file)
-          play(slot, { name: file.name, blob: file })
+          void play(slot, { name: file.name, blob: file })
           await refresh(slot)
         }
       })
@@ -107,17 +108,19 @@ export function createDeckFiles(index: number, deck: Deck): DeckFiles {
         const includes = (list: HashedFile[], file: HashedFile) =>
           list.some((other) => other.slot === file.slot && other.name === file.name && other.hash === file.hash)
         for (const file of current) if (!includes(files, file)) await unload(file.slot, file.name)
+        const loading: Promise<void>[] = []
         for (const file of files) {
           if (includes(current, file)) continue
           await saveFile(index, file.slot, file.name, file.blob, file.hash)
-          play(file.slot, file)
+          loading.push(play(file.slot, file))
         }
         for (const slot of SLOTS) await refresh(slot)
+        await Promise.all(loading)
       }),
     restore: () =>
       inTurn(async () => {
         for (const slot of SLOTS) {
-          for (const file of await loadFiles(index, slot)) play(slot, file)
+          for (const file of await loadFiles(index, slot)) void play(slot, file)
           await refresh(slot)
         }
       }),

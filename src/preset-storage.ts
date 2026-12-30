@@ -1,6 +1,7 @@
 import type { Fader } from './controls/mappings.ts'
 import type { HashedFile } from './deck-files.ts'
 import type { Band } from './engine/audio/player.ts'
+import type { DeckLoop } from './engine/deck.ts'
 import { openDb, PRESET_FILES, PRESETS, type Slot } from './storage.ts'
 import type { Route } from './ui/routing.ts'
 
@@ -20,6 +21,8 @@ export interface Preset {
   bands: Record<Band, boolean>
   routing: { audio: Route; midi: Route }
   files: PresetFile[]
+  // Left out when no loop was set (and by states saved before loops were).
+  loop?: DeckLoop
 }
 
 const keyOf = (deck: number, number: number) => `${deck}:${number}`

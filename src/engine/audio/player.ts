@@ -1,5 +1,5 @@
 import workletUrl from './scrub-worklet.ts?worker&url'
-import type { ScrubMessage } from './scrub-worklet.ts'
+import type { ScrubMessage, ScrubReply } from './scrub-worklet.ts'
 import { tapeCharacter } from './tape/character.ts'
 
 // The bands a deck's sound is split into; each can be switched off. Lo off cuts the lows, Hi off cuts the
@@ -21,6 +21,10 @@ export interface AudioPlayer {
   // Marks where the loop ends, at the playhead now, and starts looping between the two marks.
   markLoopEnd(): void
   clearLoop(): void
+  // The loop set, in seconds of file, if any; asked of the worklet, so it counts every mark sent before.
+  getLoop(): Promise<{ start: number; end: number } | undefined>
+  // Sets the loop and moves the playhead to its start.
+  setLoop(region: { start: number; end: number }): void
   // Switches output device ('' is the default) and returns how many channels it offers.
   setDevice(deviceId: string): Promise<number>
   // Sends the sound to output channel `first` (0-based) alone, mixed to mono, or with `stereo` to the pair
@@ -73,6 +77,8 @@ export function createAudioPlayer(): AudioPlayer {
   const bands: Record<Band, boolean> = { lo: true, mid: true, hi: true }
   let filters: { lo: BiquadFilterNode[]; mid: BiquadFilterNode[]; hi: BiquadFilterNode[] } | undefined
   let routing: { splitter: ChannelSplitterNode; merger: ChannelMergerNode } | undefined
+  // Waiting for the worklet's answers to 'get' loop messages, which come back in the order asked.
+  const loopRequests: ((loop: ScrubReply['loop']) => void)[] = []
 
   // Where each band's filters sit when the band is on or off. Lo and Hi sweep the filters' detune (cents) around
   // their cut frequency rather than the frequency itself, so the sweep moves evenly in pitch and takes the same
@@ -138,6 +144,7 @@ export function createAudioPlayer(): AudioPlayer {
       context = new AudioContext()
       await context.audioWorklet.addModule(workletUrl)
       node = new AudioWorkletNode(context, 'scrub', { outputChannelCount: [2] })
+      node.port.onmessage = ({ data }: MessageEvent<ScrubReply>) => loopRequests.shift()?.(data.loop)
       send({ tape: tapeCharacter(tape) })
       master = new GainNode(context, { gain: masterVolume })
       buildChain(context, node, master)
@@ -152,6 +159,14 @@ export function createAudioPlayer(): AudioPlayer {
     markLoopStart: () => send({ loop: 'start' }),
     markLoopEnd: () => send({ loop: 'end' }),
     clearLoop: () => send({ loop: 'clear' }),
+    getLoop() {
+      if (!node) return Promise.resolve(undefined)
+      return new Promise((resolve) => {
+        loopRequests.push(resolve)
+        send({ loop: 'get' })
+      })
+    },
+    setLoop: (region) => send({ loop: region }),
     async setDevice(deviceId) {
       await init()
       await (context as AudioContext & { setSinkId(id: string): Promise<void> }).setSinkId(deviceId)

@@ -19,6 +19,10 @@ export interface MidiPlayer {
   // Marks where the loop ends, at the playhead now, and starts looping between the two marks.
   markLoopEnd(): void
   clearLoop(): void
+  // The loop set, in seconds of the file, if any.
+  getLoop(): { start: number; end: number } | undefined
+  // Sets the loop and moves the playhead to its start.
+  setLoop(region: { start: number; end: number }): void
 }
 
 interface Voice {
@@ -149,6 +153,13 @@ export function createMidiPlayer(output: MidiOutput): MidiPlayer {
     markLoopStart: () => loop.markStart(position),
     markLoopEnd: () => void loop.markEnd(position),
     clearLoop: () => loop.clear(),
+    getLoop: () => loop.get(),
+    setLoop(region) {
+      releaseAll()
+      loop.set(region)
+      position = region.start
+      if (song) sendControllers()
+    },
     async load(blob) {
       const token = ++loadToken
       releaseAll()

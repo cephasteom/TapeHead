@@ -14,6 +14,8 @@ export interface LoopRegion {
   // shorter than `minLength` (or of no length) is dropped.
   markEnd(position: number): boolean
   clear(): void
+  // Sets the loop to `region` and engages it, dropping any loop or start already marked.
+  set(region: { start: number; end: number }): void
   // Lets the playhead move freely until it next enters the loop.
   disengage(): void
   // Call as the playhead reaches `position`: true when it has left the loop and must wrap back in. A
@@ -49,6 +51,11 @@ export function createLoopRegion(minLength = 0): LoopRegion {
       markedStart = undefined
       region = undefined
       engaged = false
+    },
+    set(value) {
+      markedStart = undefined
+      region = { ...value }
+      engaged = true
     },
     disengage() {
       engaged = false

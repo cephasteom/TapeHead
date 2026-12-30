@@ -8,6 +8,7 @@
 // into the file just before the loop's start, so when it wraps the sound carries straight on without a
 // click, in either direction. A loop marked while playing forwards ends right at the playhead, already past
 // that stretch, so the first wrap fades over the stretch just after the end instead, then jumps.
+// A loop set whole moves the playhead to its start, fading from where it was into there so it doesn't pop.
 // The mix then goes through the reel's tape (tape/tape.ts), whose sound follows the playback speed.
 
 import type { TapeParams } from './tape/character.ts'
@@ -29,15 +30,22 @@ const RATE_SNAP = 1e-6
 const MAX_RATE = 64
 // Length (seconds of file) of the crossfade into a loop's start as the playhead nears its end.
 const LOOP_CROSSFADE_SECONDS = 0.015
+// Length (seconds) of the crossfade when a loop set whole moves the playhead.
+const JUMP_CROSSFADE_SECONDS = 0.015
 
 export type ScrubMessage =
   | { add: string; channels: Float32Array[]; gain: number }
   | { volume: string; gain: number }
   | { remove: string }
   | { seek: number }
-  | { loop: 'start' | 'end' | 'clear' }
+  | { loop: 'start' | 'end' | 'clear' | 'get' }
+  // Sets the loop (in seconds of file) and moves the playhead to its start.
+  | { loop: { start: number; end: number } }
   | { rate: number; glide?: number }
   | { tape: TapeParams }
+
+// The answer to a 'get' loop message: the loop in seconds of file, if one is set.
+export type ScrubReply = { loop: { start: number; end: number } | undefined }
 
 interface Track {
   channels: Float32Array[]
@@ -67,6 +75,10 @@ class ScrubProcessor extends AudioWorkletProcessor {
   engaged = false
   // Whether the loop's end was just marked at the playhead, so its first wrap fades past the end (see above).
   overrun = false
+  // While a jump fades in: where the playhead was, carrying on at the same rate as it fades out, and how many
+  // samples of the fade are left.
+  jumpFrom = 0
+  jumpLeft = 0
   smoothing = 1 - Math.exp(-1 / (RATE_SMOOTHING_SECONDS * sampleRate))
   // Created by the first tape message, which player.ts sends as soon as the worklet starts.
   tape: Tape | undefined
@@ -92,7 +104,18 @@ class ScrubProcessor extends AudioWorkletProcessor {
       this.position = Math.min(data.seek, 1) * Math.max(0, this.length - 1)
       this.engaged = false
     } else if ('loop' in data) {
-      if (data.loop === 'start') {
+      if (typeof data.loop === 'object') {
+        this.loop = { start: data.loop.start * sampleRate, end: data.loop.end * sampleRate }
+        this.loopStart = undefined
+        this.jumpFrom = this.position
+        this.jumpLeft = Math.round(JUMP_CROSSFADE_SECONDS * sampleRate)
+        this.position = this.loop.start
+        this.engaged = true
+        this.overrun = false
+      } else if (data.loop === 'get') {
+        const loop = this.loop && { start: this.loop.start / sampleRate, end: this.loop.end / sampleRate }
+        this.port.postMessage({ loop } satisfies ScrubReply)
+      } else if (data.loop === 'start') {
         this.loop = undefined
         this.loopStart = this.position
       } else if (data.loop === 'end') {
@@ -172,12 +195,24 @@ class ScrubProcessor extends AudioWorkletProcessor {
       else if (this.position < 0) this.position += length
       if (!Number.isFinite(this.position)) this.position = 0
       const gain = Math.min(1, Math.abs(this.rate) / FADE_BELOW_RATE)
+      // Equal power between the old playhead and the new while a jump fades in.
+      let into = 1
+      let from = 0
+      if (this.jumpLeft > 0) {
+        this.jumpFrom += this.rate
+        const t = ((1 - this.jumpLeft / (JUMP_CROSSFADE_SECONDS * sampleRate)) * Math.PI) / 2
+        into = Math.sin(t)
+        from = Math.cos(t)
+        this.jumpLeft--
+      }
       for (let c = 0; c < output.length; c++) output[c][i] = 0
       for (const { channels: data, gain: level } of this.list) {
         for (let c = 0; c < output.length; c++) {
           const source = data[Math.min(c, data.length - 1)]
           let value = read(source, this.position) * here
           if (back > 0) value += read(source, this.position - span) * back
+          value *= into
+          if (from > 0) value += read(source, this.jumpFrom) * from
           output[c][i] += value * gain * level
         }
       }

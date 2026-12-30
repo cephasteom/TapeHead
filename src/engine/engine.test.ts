@@ -25,6 +25,14 @@ describe('LoopRegion', () => {
     const loop = createLoopRegion()
     expect(loop.markEnd(3)).toBe(false)
   })
+  it('sets a loop whole, engaged', () => {
+    const loop = createLoopRegion()
+    loop.markStart(1)
+    loop.set({ start: 2, end: 4 })
+    expect(loop.isMarking()).toBe(false)
+    expect(loop.get()).toEqual({ start: 2, end: 4 })
+    expect(loop.isOutside(5)).toBe(true)
+  })
   it('lets a disengaged playhead move freely until it enters', () => {
     const loop = createLoopRegion()
     loop.markStart(2)

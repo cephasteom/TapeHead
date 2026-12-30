@@ -16,8 +16,8 @@ export interface PresetButtons {
 }
 
 // The row of Save and 1-4 buttons in a deck's top left. Pressing Save and then a number saves the deck's state
-// there: its files and their volumes, faders, bands and routing, but not whether it is playing nor its loop. A
-// number alone recalls its state, and with Shift deletes it.
+// there: its files and their volumes, faders, bands, routing and loop, but not whether it is playing. A number
+// alone recalls its state, and with Shift deletes it.
 export function mountPresets(
   container: HTMLElement,
   index: number,
@@ -62,6 +62,7 @@ export function mountPresets(
       faders: Object.fromEntries(FADERS.map((name) => [name, faders[name].input.valueAsNumber])) as Preset['faders'],
       bands: Object.fromEntries(BANDS.map((band) => [band, deck.isBandOn(band)])) as Preset['bands'],
       routing: { audio: routing.audio.get(), midi: routing.midi.get() },
+      loop: await deck.getLoop(),
     }
     const contents = await files.snapshot()
     const refs = contents.map(({ slot, name, hash }) => ({ slot, name, hash, volume: volumeOf(slot, name).get() ?? '1' }))
@@ -81,6 +82,8 @@ export function mountPresets(
     for (const band of BANDS) if (preset.bands[band]) deck.setBand(band, true)
     for (const band of BANDS) if (!preset.bands[band]) deck.setBand(band, false)
     await files.replace(found.files)
+    // Once the files are in, so loading them doesn't move the playheads off the loop.
+    deck.setLoop(preset.loop)
   }
 
   // Presses are dealt with one after another, each finishing before the next starts.

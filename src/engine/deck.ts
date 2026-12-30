@@ -17,6 +17,14 @@ const SNAPPY_RATE_GLIDE_SECONDS = 0.03
 // Seconds over which mute and unmute fade the sound out and in, so they never click.
 const MUTE_FADE = 0.03
 
+// A set loop, on each playhead in its own units: spool travel, and seconds of the audio and of the MIDI file.
+// The audio or MIDI has none if it had no file (or didn't move) while the loop was marked.
+export interface DeckLoop {
+  spool: { start: number; end: number }
+  audio?: { start: number; end: number }
+  midi?: { start: number; end: number }
+}
+
 export interface Deck {
   readonly spool: Spool
   readonly audio: AudioPlayer
@@ -53,6 +61,10 @@ export interface Deck {
   // What the Loop button does: marks a start, or the end of the loop being marked.
   toggleLoop(): void
   clearLoop(): void
+  // The loop set, if any.
+  getLoop(): Promise<DeckLoop | undefined>
+  // Sets a loop (as from getLoop) and sends the spool and every file to its start; undefined clears any loop.
+  setLoop(loop: DeckLoop | undefined): void
 
   // Muted is every band cut: the deck is then silent, without touching its volume.
   isMuted(): boolean
@@ -85,7 +97,7 @@ export interface Deck {
 // Loop: the first press marks where the loop starts and the second where it ends. From then on the spool,
 // audio and MIDI each hold to the stretch between the marks once inside it, wrapping round in either
 // direction. Each marks its own position, as each keeps its own playhead. Clear drops the loop, and the
-// tape plays on from wherever it is.
+// tape plays on from wherever it is. A loop set whole (as a saved state recalls it) sends each to its start.
 export function createDeck(): Deck {
   const spool = createSpool()
   const motor = createMotor(spool)
@@ -169,6 +181,17 @@ export function createDeck(): Deck {
     changed()
   }
 
+  const setLoop = (value: DeckLoop | undefined) => {
+    clearLoop()
+    if (!value) return
+    loop.set(value.spool)
+    // Once let go, holdLoop wraps a held spool in.
+    if (!spool.isDragging()) spool.jump(value.spool.start - spool.getTravel())
+    if (value.audio) audio.setLoop(value.audio)
+    if (value.midi) midi.setLoop(value.midi)
+    changed()
+  }
+
   // The knob can't be jumped while held, so a spool dragged out of the loop wraps back in once let go.
   const holdLoop = () => {
     if (spool.isDragging()) return
@@ -209,6 +232,14 @@ export function createDeck(): Deck {
     markLoopEnd,
     toggleLoop: () => (loop.isMarking() ? markLoopEnd() : markLoopStart()),
     clearLoop,
+    async getLoop() {
+      const audioLoop = await audio.getLoop()
+      const spoolLoop = loop.get()
+      const midiLoop = midi.getLoop()
+      if (!spoolLoop) return undefined
+      return { spool: { ...spoolLoop }, audio: audioLoop, midi: midiLoop && { ...midiLoop } }
+    },
+    setLoop,
 
     isMuted,
     setMuted: (muted) => setBands([...BANDS], !muted),
