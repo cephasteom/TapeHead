@@ -5,7 +5,7 @@ import { nextWind } from './engine/motor.ts'
 import { smoothingFactor } from './engine/smoothing.ts'
 
 describe('nextWind', () => {
-  it('winds once, doubles, then stops', () => {
+  it('winds once, faster, then stops', () => {
     expect(nextWind(0, 1)).toBe(1)
     expect(nextWind(1, 1)).toBe(2)
     expect(nextWind(2, 1)).toBe(0)

@@ -87,11 +87,25 @@ describe('Motor', () => {
     // Speed 1 with no flutter or smoothing: half a revolution a second.
     expect(spool.getTravel()).toBeCloseTo(0.1 * Math.PI)
   })
-  it('winds at double speed on a second press', () => {
+  it('winds at twice the speed on a first press and four times on a second', () => {
     const spool = createSpool()
     const motor = createMotor(spool)
-    motor.setWind(2)
+    motor.setWind(1)
     motor.tick(100, 0.1)
-    expect(spool.getTravel()).toBeCloseTo(0.1 * Math.PI * 4)
+    expect(spool.getTravel()).toBeCloseTo(0.1 * Math.PI * 2)
+    motor.setWind(2)
+    motor.tick(200, 0.1)
+    expect(spool.getTravel()).toBeCloseTo(0.1 * Math.PI * 6)
+  })
+  it('fast forwards with the speed and rewinds against it', () => {
+    const spool = createSpool()
+    const motor = createMotor(spool)
+    motor.setSpeed(-1)
+    motor.setWind(1)
+    motor.tick(100, 0.1)
+    expect(spool.getTravel()).toBeCloseTo(-0.1 * Math.PI * 2)
+    motor.setWind(-2)
+    motor.tick(200, 0.1)
+    expect(spool.getTravel()).toBeCloseTo(-0.1 * Math.PI * 2 + 0.1 * Math.PI * 4)
   })
 })

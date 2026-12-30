@@ -12,9 +12,6 @@ const MIN_WOBBLE_RATE = 0
 const MAX_WOBBLE_RATE = 1
 // Fraction of extra speed a full upward bend adds.
 const MAX_BEND_BOOST = 0.25
-// Speed of fast forward and rewind at each press, whatever the Speed faders say: one press winds at
-// WIND_SPEED, a second at twice that.
-export const WIND_SPEED = 2
 
 // Smooth pseudo-random value in [-1, 1] built from incommensurate sine waves.
 function wobble(phase: number): number {
@@ -25,11 +22,11 @@ function wobble(phase: number): number {
   )
 }
 
-// Fast forward (1, or 2 for double speed), rewind (-1, or -2 for double speed) or neither (0).
+// Fast forward (1, or 2 for faster), rewind (-1, or -2 for faster) or neither (0).
 export type Wind = -2 | -1 | 0 | 1 | 2
 
 // The wind after pressing fast forward (direction 1) or rewind (-1): a first press winds that way, a second
-// doubles the speed and a third stops winding. Pressing the other way starts over at single speed.
+// faster and a third stops winding. Pressing the other way starts over at single speed.
 export function nextWind(current: Wind, direction: -1 | 1): Wind {
   if (current === direction) return (2 * direction) as Wind
   if (current === 2 * direction) return 0
@@ -38,7 +35,8 @@ export function nextWind(current: Wind, direction: -1 | 1): Wind {
 
 export interface Motor {
   setPlaying(playing: boolean): void
-  // Winds at `wind` × WIND_SPEED, overriding play; back to 0, the motor plays or stops as before.
+  // Winds at a multiple of the Speed fader, overriding play: fast forward at 2× (wind 1) or 4× (wind 2) the speed,
+  // in its direction, and rewind the same against it. Back to 0, the motor plays or stops as before.
   setWind(wind: Wind): void
   setSpeed(speed: number): void
   setFlutter(flutter: number): void
@@ -70,7 +68,7 @@ export function createMotor(spool: Spool): Motor {
   const tick = (now: number, dt: number) => {
     if (!running) return
     const factor = smoothingFactor(smoothing, dt)
-    const goal = wind !== 0 ? wind * WIND_SPEED : playing ? targetSpeed : 0
+    const goal = wind !== 0 ? targetSpeed * Math.sign(wind) * 2 ** Math.abs(wind) : playing ? targetSpeed : 0
     speed += (goal - speed) * factor
     flutter += (targetFlutter - flutter) * factor
     if (!playing && wind === 0 && Math.abs(speed) < 0.001) {

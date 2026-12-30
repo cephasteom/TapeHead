@@ -41,7 +41,7 @@
   fill: currentColor;
 }
 
-/* Fast forward and rewind are outlined while winding, and filled at double speed. */
+/* Fast forward and rewind are outlined while winding, and filled at the faster wind. */
 .transport .rewind[aria-pressed='true'],
 .transport .fast-forward[aria-pressed='true'],
 #master-rewind[aria-pressed='true'],

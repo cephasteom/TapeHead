@@ -42,11 +42,11 @@ export interface Deck {
   setPlaying(playing: boolean): void
   // What the Play button does: plays when paused or winding, pauses when playing.
   togglePlaying(): void
-  // Fast forward (1, 2 for double speed), rewind (-1, -2) or neither (0).
+  // Fast forward (1, 2 for faster), rewind (-1, -2) or neither (0).
   getWind(): Wind
   // Fast forwards or rewinds, holding to any loop; back to 0, the deck plays or stays paused as it was before.
   setWind(wind: Wind): void
-  // What the fast forward (1) and rewind (-1) buttons do: wind that way, then double speed, then stop.
+  // What the fast forward (1) and rewind (-1) buttons do: wind that way, then faster, then stop.
   stepWind(direction: -1 | 1): void
   // Sends the spool and every file back to the start, dropping any loop.
   reset(): void
